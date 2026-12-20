@@ -98,3 +98,16 @@ Please don't open a public issue for a vulnerability. See
 
 By contributing, you agree that your contribution is licensed under the MIT
 license of this project.
+
+## Releasing
+
+Releases publish themselves from `main`. To cut one, open a pull request that:
+
+1. raises `"version"` in `package.json` (and `package-lock.json`, with
+   `npm version <x.y.z> --no-git-tag-version`);
+2. renames `## Unreleased` in `CHANGELOG.md` to `## <x.y.z> — <date>`.
+
+When it merges and CI passes, the Release workflow tags `v<x.y.z>` and
+publishes the GitHub release, using that changelog section as the notes. A
+version that is already tagged is skipped. Run `node scripts/release-notes.mjs`
+to preview the notes.

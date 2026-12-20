@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Development
+- Releases publish themselves. When CI passes on main and `package.json`'s
+  version has its own section in this file, the Release workflow tags
+  `v<version>` and publishes a GitHub release with that section as its notes.
+  `node scripts/release-notes.mjs` prints the notes it will use.
+
 ## 0.2.0 — 2026-12-20
 
 The first official release.
