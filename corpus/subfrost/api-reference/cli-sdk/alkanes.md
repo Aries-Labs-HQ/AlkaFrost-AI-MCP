@@ -281,7 +281,7 @@ alkanes-cli -p mainnet \
 - `--from <FROM>`: Sender address (default: p2tr:0)
 - `--change <CHANGE>`: Change address
 - `--fee-rate <FEE_RATE>`: Fee rate in sat/vB
-- `--factory <FACTORY>`: Factory ID for path optimization (default: 4:65522)
+- `--factory <FACTORY>`: Factory ID for path optimization (default: 4:65522, the Oyl AMM)
 - `--no-optimize`: Skip path optimization
 - `--trace`: Show trace after confirmation
 - `--mine`: Mine a block after broadcasting (regtest only)
@@ -327,7 +327,7 @@ alkanes-cli -p mainnet \
   alkanes get-all-pools
 ```
 
-Uses factory 4:65522 by default.
+Uses factory 4:65522 (the Oyl AMM) by default.
 
 ## alkanes pool-details
 
@@ -393,7 +393,7 @@ alkanes-cli -p mainnet \
 - `--pool-details`: Include full pool details (reserves, tokens, LP supply)
 - `--range <START>-<END>`: Pool index range to fetch (default: all pools)
 - `--chunk-size <SIZE>`: Pools per batch when fetching all (default: 20)
-- `--factory <FACTORY>`: Factory ID (default: 4:65522)
+- `--factory <FACTORY>`: Factory ID (default: 4:65522, the Oyl AMM)
 
 ## alkanes tx-script
 

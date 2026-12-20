@@ -8,11 +8,11 @@ source_url: https://docs.subfrost.io/api-reference/platform/cors
 
 > Register a domain for browser-based access to the SUBFROST API without exposing API keys client-side.
 
-CORS (Cross-Origin Resource Sharing) authentication allows browser-based applications to access the Subfrost API without exposing API keys in client-side code.
+CORS (Cross-Origin Resource Sharing) authentication allows browser-based applications to access the SUBFROST API without exposing API keys in client-side code.
 
 ## How it works
 
-1. You register your domain in the Subfrost dashboard
+1. You register your domain in the SUBFROST dashboard
 2. When requests come from your domain, the `Origin` header is verified
 3. If the origin matches a verified domain, the request is authenticated
 4. CORS headers are added to allow browser access

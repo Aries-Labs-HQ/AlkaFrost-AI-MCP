@@ -77,10 +77,25 @@ Each row is one asset, with four columns:
 
 - **Token.** The name, and for Alkanes tokens the id underneath (for example `frBTC · 32:0` or `DIESEL · 2:0`).
 - **Balance.** What you hold, with the US-dollar value underneath.
-- **Available.** The part you can spend right now. Anything tied up in an unconfirmed transaction is shown below it as **Mempool**.
+- **Available.** The part you can spend right now. Anything tied up in an unconfirmed transaction is shown below it as **Mempool**. New BTC is not available straight away: see [below](#new-btc-waits-for-confirmations).
 - **Unit price.** The current price of one unit.
 
 Token and Balance are sortable.
+
+### New BTC waits for confirmations
+
+New BTC in your wallet can be spent once it is confirmed and checked:
+
+- **Confirmed.** Today most coins can be spent after **1 confirmation**. A few still wait for **3 confirmations**: an output that a token transfer in the same transaction points at but that holds no tokens (for example the refund side of a swap), and a coin the wallet cannot fully check at 1 confirmation yet.
+- **Checked.** SUBFROST's indexer has checked the coin for inscriptions, runes and alkanes.
+
+Until then the BTC is not part of what you can spend. Under your BTC balance, and under **Available** when you send, the wallet shows what is held back and why:
+
+| The wallet shows | What it means |
+|---|---|
+| **0.01 BTC waiting N more blocks** | the coin needs N more confirmations |
+| **0.01 BTC waiting for the indexer** | the confirmations are there; the check is not finished yet |
+| **Ordinals index unavailable** | the inscription check is down, so the coin waits rather than risk spending an inscription |
 
 ## UTXO management
 
@@ -123,6 +138,8 @@ To send BTC you provide:
 3. **The fee rate**: Slow, Medium, Fast, or Custom.
 
 Review the details, then confirm. Your wallet signs the transaction and broadcasts it.
+
+If your BTC without inscriptions does not cover the send, the web app can use a coin that carries an inscription. It asks you to approve that first and says where each inscription goes; one that goes to the recipient or to the miner as fee is gone from your wallet. See [Safety](./safety).
 
 Short on BTC for the fee? In the SUBFROST Chrome extension and Android app you can pay it in DIESEL instead. See [Pay Fees in DIESEL](./pay-fees-in-diesel).
 

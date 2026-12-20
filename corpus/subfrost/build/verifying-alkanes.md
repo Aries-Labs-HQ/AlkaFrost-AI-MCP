@@ -10,6 +10,10 @@ source_url: https://docs.subfrost.io/build/verifying-alkanes
 
 Every contract on the [SUBFROST explorer](https://explorer.subfrost.io/alkanes) can be traced back to the exact source and build environment that produced its on-chain bytecode, reproduced byte-for-byte in a controlled sandbox. This is verification you can re-run yourself, not a checkmark you have to trust.
 
+:::tip Verifying your own alkane
+[Verify your alkane](./verify-your-alkane) is the step-by-step guide: a copy-paste quick start, inline bundles for private repos, the BuildInfo field reference, errors and limits.
+:::
+
 Verification answers one question: **does this on-chain contract really come from the source someone claims?** The explorer answers it by rebuilding the source and comparing the result with the bytecode that is actually deployed.
 
 ## Better than "verified" on an EVM explorer

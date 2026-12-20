@@ -19,6 +19,10 @@ To read a verified alkane's source back, see the [Source API](./source-api). For
 You rarely call these endpoints by hand. [`alkanes-cli upload`](../cli-sdk/build-info#5-upload-submit-a-buildinfo-to-the-explorer) maps a BuildInfo onto the right body and POSTs it for you. The `curl` examples below are the raw HTTP equivalents.
 :::
 
+:::note Developer guide
+[Verify your alkane](../../build/verify-your-alkane) covers dry runs, run status polling (`GET /api/v1/{key}/verify/{run_id}`), the per-alkane verification record, BuildInfo bodies, inline bundles, the error codes and the limits.
+:::
+
 ## Authentication
 
 The API key is part of the path: `/api/v1/{key}/…`. Keys come from the same key store as the mainnet gateway, so a key that works at `https://mainnet.subfrost.io/v4/{key}` works here too. The `x-subfrost-api-key` header is not read by this API; put the key in the path. See [API Keys](../platform/api-keys) to create one.

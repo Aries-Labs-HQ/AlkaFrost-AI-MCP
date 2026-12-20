@@ -9,7 +9,7 @@ source_url: https://docs.subfrost.io/subfrostpool/testnet4
 > Point an ASIC at the SUBFROSTPOOL testnet4 stratum, the full mainnet stack run on testnet4, and see what each block does.
 
 :::info[Coming Soon]
-The testnet4 pool is being brought up now. The status table at the bottom says which parts are running. Testnet4 coins have no value.
+The testnet4 pool is being brought up now. The status table at the bottom says which parts are running. Testnet4 coins have no value. Need some to test with? Use the [testnet4 faucet](./faucet.md).
 :::
 
 The testnet4 pool is SUBFROSTPOOL as it will run on mainnet: the same template provider, private mempool, stratum, payout contract and frBTC unwrap, all on testnet4 instead of Bitcoin. The backend is [testnet4.subfrost.io](https://testnet4.subfrost.io), which runs its own Bitcoin Core node, alkanes indexer and explorer. Every block the pool finds goes through the same steps a mainnet block will, so anything that breaks here gets fixed before it can cost real BTC.
@@ -61,8 +61,9 @@ Pools that run their own stratum can use the testnet4 template provider the same
 | Testnet4 node, indexer, explorer | Running |
 | Template provider (subfrost-tp) | Running |
 | Public stratum at `stratum-testnet4.subfrost.io:3333` | Running, served by the SUBFROSTPOOL stratum |
-| Payouts | Not yet. Until the payout contract is switched on, each block's reward goes to the pool's own testnet4 address. Shares are still counted and every block's distribution is recorded. |
+| Payouts | Running. Each block's reward goes into the payout contract and is paid out to the miners in tBTC through the testnet4 frBTC unwrap. |
+| [Faucet](./faucet.md) | Running. Free tBTC for testing, paid from the pool's own testnet4 blocks. |
 | Private mempool | Running on `testnet4.subfrost.io/v4/<key>` with a SUBFROST API key, the same as mainnet. See [Private flow API](./private-flow-api.md). |
-| frBTC signer on testnet4 | Signing group created; being set as the signer of frBTC on testnet4 |
+| frBTC signer on testnet4 | Running: the testnet4 signing group is the signer of frBTC on testnet4 and pays unwraps |
 
 This page is updated as each part comes up.

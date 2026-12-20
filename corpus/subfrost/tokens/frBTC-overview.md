@@ -17,6 +17,17 @@ This is achieved through a trust-minimized process that locks BTC on the Bitcoin
 
 SUBFROST launched on Bitcoin mainnet in Q4 2025. Alkanes (October) & BRC2.0 (December).
 
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | BTC wrapped 1:1 into a token on Bitcoin L1: an alkane, and `FR-BTC` on BRC2.0. |
+| **How to get it** | Wrap BTC, on its own or atomically inside a swap. See [Wrap & Unwrap BTC](../using-subfrost/wrap-unwrap-frbtc#minting-frbtc-wrapping-btc-to-frbtc). |
+| **How to redeem** | Unwrap frBTC to BTC; the signer group releases the BTC. See [Wrap & Unwrap BTC](../using-subfrost/wrap-unwrap-frbtc#redeeming-btc-unwrapping-frbtc-to-btc). |
+| **Status** | Live on Alkanes and BRC2.0 since Q4 2025. How the signer set will change: see the [roadmap](#frbtc-roadmap). |
+| **Fees** | 0.1% to wrap and 0.1% to unwrap. A swap pays the fee of its venue: see [the swap fee](../using-subfrost/pools-liquidity#the-swap-fee-and-what-you-earn). |
+| **Contract ids** | Alkanes: `32:0`. BRC2.0: see [FR-BTC on BRC2.0](../developer-guide/frBTC-brc20#contract-addresses). |
+
 ## How can I use frBTC?
 
 :::tip FOR THE FIRST TIME
@@ -111,7 +122,7 @@ The example below illustrates a user swapping native **BTC** into `DIESEL` (or a
 
 The launch of `frBTC` on [Alkanes](/key-components/alkanes) and `FR-BTC` (the BRC2.0 deployment of frBTC) marks a pivotal moment for Bitcoin DeFi. For the first time, users can access a truly native, decentralized BTC synthetic without leaving the Bitcoin L1 ecosystem.
 
-This roadmap outlines our "Progressive Decentralization" strategy — a transparent, two-phased approach designed to ensure maximum security as we transition from a system with elements of human-accountability to one based purely on mathematical and economic guarantees.
+This roadmap outlines our "Progressive Decentralization" strategy: a transparent, two-phased approach designed to ensure maximum security as we transition from a system with elements of human-accountability to one based purely on mathematical and economic guarantees.
 
 `frBTC` has undergone extensive ALPHA testing by our team and partners. While we have the utmost confidence in the security of the SUBFROST protocol, this technology is the first of its kind on Bitcoin L1. Our phased approach is designed to protect users as we progressively scale the system's trustlessness.
 

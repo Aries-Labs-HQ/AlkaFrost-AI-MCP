@@ -201,12 +201,12 @@ export ALKANES_NETWORK="mainnet"
 
 ### Regtest Configuration
 
-For local development with regtest:
+SUBFROST does not run a public regtest endpoint. For local development, run your own regtest node and indexer, and point the CLI at them:
 
 ```bash
 alkanes-cli -p regtest \
-  --jsonrpc-url https://regtest.subfrost.io/v4/jsonrpc \
-  --data-api https://regtest.subfrost.io/v4/api \
+  --jsonrpc-url <your local JSON-RPC URL> \
+  --data-api <your local Data API URL> \
   metashrew height
 ```
 

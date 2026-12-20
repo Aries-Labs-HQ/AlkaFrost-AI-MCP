@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/json-rpc/overview
 
 > The SUBFROST JSON-RPC interface, its namespaces, request and response formats, batching, and error codes.
 
-The Subfrost API uses JSON-RPC 2.0 as its primary protocol. All methods are accessible through a unified endpoint with namespace prefixes.
+The SUBFROST API uses JSON-RPC 2.0 as its primary protocol. All methods are accessible through a unified endpoint with namespace prefixes.
 
 ## Endpoint
 
@@ -98,6 +98,15 @@ These are JSON-RPC 2.0 too, but each is served from its own path and indexer:
 - **BTC/USD Pool** (`/v4/YOUR_API_KEY/btcusd`): protobuf views over `metashrew_view`. See [BTC/USD Pool](./btcusd).
 - **frUSD Deposits** (`/v4/YOUR_API_KEY/ethereum/frusd`): protobuf views over `metashrew_view`, indexed by BTC recipient. See [frUSD Deposits (Ethereum)](./frusd).
 - **Espo** (`/v4/YOUR_API_KEY/espo`): alkanes and AMM analytics (e.g., `get_holders`, `ammdata.get_candles`). See [Espo](./espo).
+
+### Other chains
+
+Each is answered only when every one of its independent providers agrees (the
+`X-Subfrost-Quorum` header says how many), from final data only:
+
+- **XRP Ledger** (`/v4/YOUR_API_KEY/ripple`): rippled JSON-RPC (`account_info`, `account_tx`, `tx`, `submit`, …) at validated ledgers. See [XRP Ledger](./ripple).
+- **Solana** (`/v4/YOUR_API_KEY/solana`): Solana JSON-RPC (`getAccountInfo`, `getTransaction`, `getLatestBlockhash`, `sendTransaction`, …) at `finalized`. See [Solana](./solana).
+- **Cardano** (`/v4/YOUR_API_KEY/cardano/...`): Blockfrost-compatible paths (UTxOs by address, transactions with inline datums, tip, protocol parameters, submit), 30 blocks deep. See [Cardano](./cardano).
 
 ## Method Naming Convention
 

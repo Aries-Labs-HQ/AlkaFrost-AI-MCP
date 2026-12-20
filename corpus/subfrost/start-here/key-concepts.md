@@ -18,9 +18,11 @@ A short glossary to get you oriented. Each item links to a deeper page where one
 
 - **DIESEL.** The protocol's native emission. Every Bitcoin block emits the same amount of DIESEL as new bitcoin (3.125 today) on the same halving schedule.
 
-- **FIRE.** FIRE is the Alkanes governance token. It rewards people who provide liquidity to the DIESEL/frBTC pool, and is powered by staking and bonding. It is how active participants earn a share of the protocol and, over time, help govern it.
+- **FIRE.** FIRE is the Alkanes governance token. It rewards people who provide liquidity to the SUBFROST (v2) DIESEL/frBTC pool, and is powered by staking and bonding. It is how active participants earn a share of the protocol and, over time, help govern it.
 
 - **frUSD.** The Bitcoin-native stablecoin: a US-dollar token that settles on Bitcoin itself rather than on another chain, so a dollar balance can be composed into the same transactions as your BTC. It trades against frBTC in a pool on mainnet, and can be minted by bridging USDC or USDT in from Ethereum. See [frUSD](../tokens/frUSD-overview) for how it is reserved and what that asks you to trust.
+
+- **Synthetic assets.** Coins from other chains, held in custody on their own chain and represented on Bitcoin as alkanes. frFB is live; frXRP and frADA are live at the protocol level but not offered in the SUBFROST app yet; frSOL is paused; frZEC is coming soon. See [Synthetic Assets](../synthetic-assets/overview).
 
 ### Planned
 
@@ -42,10 +44,11 @@ The two fees worth knowing, both current rates rather than permanent guarantees:
 
 | Action | Fee | Where it goes |
 | --- | --- | --- |
-| Swapping | 1% by default | 0.8% to liquidity providers, 0.2% permanently to the AMM protocol |
+| Swapping on a SUBFROST (v2) pool | 1.5% | 0.5% to liquidity providers, 0.5% to the protocol, 0.5% to the season share |
+| Swapping on an Oyl (v1) pool | 1% | 0.8% to liquidity providers, 0.2% to the AMM protocol |
 | Wrapping or unwrapping BTC | 0.1% | SUBFROST protocol |
 
-The swap row describes a standard AMM pool. The frUSD/frBTC pool charges differently, and its liquidity providers earn differently; see [Pools & Liquidity](../using-subfrost/pools-liquidity).
+For each swap the app takes the venue with the deeper route (SUBFROST (v2) on a tie), and the swap review names the venue. A swap with BTC on one side uses SUBFROST (v2) only from UniSat, Xverse and SUBFROST wallets. The frUSD/frBTC pool charges differently, and its liquidity providers earn differently; see [Pools & Liquidity](../using-subfrost/pools-liquidity).
 
 See [Swap](../using-subfrost/swap), [Pools & Liquidity](../using-subfrost/pools-liquidity) and [Wrap & Unwrap](../using-subfrost/wrap-unwrap-frbtc).
 

@@ -19,14 +19,20 @@ Every swap on SUBFROST trades against a **liquidity pool**: a shared reserve of 
 
 ## The swap fee, and what you earn
 
-On a standard AMM pool a swap pays **1% by default**, split two ways:
+What a swap pays depends on the **venue**, the AMM the pool runs on. The swap review in the app shows it on the **Venue** row: **SUBFROST (v2)** or **Oyl (v1)**. For each swap the app takes the venue with the deeper route (SUBFROST (v2) on a tie). A swap with BTC on one side uses SUBFROST (v2) only from UniSat, Xverse and SUBFROST wallets.
 
-| Share | Rate | Goes to |
-| --- | --- | --- |
-| Liquidity providers | 0.8% | the pool, so it accrues to your position |
-| Protocol | 0.2% | permanently to the AMM protocol |
+| Venue | Swap fee | Liquidity providers | Protocol | Season share |
+| --- | --- | --- | --- | --- |
+| SUBFROST (v2) | 1.5% | 0.5% | 0.5% | 0.5% |
+| Oyl (v1), only where a pool is still listed | 1% | 0.8% | 0.2% | none |
 
-So on those pools, **as a liquidity provider you earn 0.8% of the volume that trades through your pool**, in proportion to your share of it.
+On SUBFROST (v2) the fee is set per pool. 1.5% is the default, and the pool contract caps the three shares together at 5%. On 11 December 2026 every listed pool charged 1.5%. The [Market Data API](../api-reference/market-data#pair) shows a pool's fee as `feeBps` (`150` = 1.5%), read when the API first looked the pool up and not updated after; the fee each swap paid is in that swap's [event](../api-reference/market-data#events).
+
+The liquidity providers' share stays in the pool, so it accrues to your position. The protocol and season shares are booked separately and do not accrue to your position. So on a SUBFROST (v2) pool, **as a liquidity provider you earn 0.5% of the volume that trades through your pool**, in proportion to your share of it.
+
+:::note[Holding LP from a delisted Oyl pool?]
+The Oyl (v1) DIESEL / frBTC pool is delisted: its liquidity moved to SUBFROST (v2). If you still hold its LP, open **Liquidity** and use **Migrate** to move it into the SUBFROST pool, or **Remove** it. See [FIRE Vault](../vaults/fire#old-oyl-lp-migrate-it).
+:::
 
 :::warning The BTCUSD pool charges differently
 
@@ -53,5 +59,5 @@ Its fee is **dynamic between 0.2% and 0.8%**, depending on how unbalanced a trad
 ## Next steps
 
 - [BTCUSD Pool](./btcusd-pool): the frUSD/frBTC pool the warning above is about.
-- [FIRE Vault](./fire-vault): stake your LP and earn FIRE, or buy FIRE through bonds.
+- [FIRE Vault](../vaults/fire): stake your LP and earn FIRE, or buy FIRE through bonds.
 - [Swap](./swap): the other side of the pool.

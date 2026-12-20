@@ -12,7 +12,7 @@ Business customers can sync blockchain database snapshots directly using rsync, 
 
 ## Overview
 
-The Subfrost rsync service provides authenticated access to indexed blockchain data for:
+The SUBFROST rsync service provides authenticated access to indexed blockchain data for:
 
 - **Esplora**: Electrs blockchain index data
 - **Ord**: Ordinals/Inscriptions index data
@@ -23,7 +23,7 @@ Available networks: `mainnet`, `signet`, `regtest`
 
 ## Authentication
 
-Rsync access uses your Subfrost API key for authentication. The API key serves as both the username and password.
+Rsync access uses your SUBFROST API key for authentication. The API key serves as both the username and password.
 
 ```bash
 # Set your API key as the rsync password

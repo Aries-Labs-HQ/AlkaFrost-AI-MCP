@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/platform/api-keys
 
 > Create, use, and manage SUBFROST API keys, including security best practices and environment variable setup.
 
-API keys are the primary method for authenticating with the Subfrost API. Each key is unique to your account and can be used to track usage and apply rate limits.
+API keys are the primary method for authenticating with the SUBFROST API. Each key is unique to your account and can be used to track usage and apply rate limits.
 
 ## Creating an API Key
 

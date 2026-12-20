@@ -36,8 +36,8 @@ You have two paths. Either works.
 
 SUBFROST connects to popular Bitcoin wallets, including **OKX, Unisat, and Xverse**. Open **Connect Wallet**, pick your provider, and approve the connection.
 
-:::caution[Burn risk: use a separate wallet for Ordinals, Runes and BRC-20]
-SUBFROST does not index `ord` at this time. You must transfer Ordinals, Runes and BRC-20 assets to a different wallet before interacting with our apps. Those assets live on a specific coin (a UTXO) that SUBFROST cannot see, so if it gets spent in the course of ordinary activity, the asset on it is gone. See [Safety](../using-subfrost/safety).
+:::caution[Inscriptions are not protected: move them first]
+The SUBFROST web app checks every coin before it uses it. Runes and alkanes are kept. A coin carrying an inscription (including BRC-20) counts as plain BTC: a transaction that spends it can lose the inscription. The app spends such a coin only when your other BTC does not cover the transaction, and asks you to approve it first, showing where each inscription goes. **To keep an inscription, move it to another wallet first.** See [Safety](../using-subfrost/safety).
 :::
 
 ## Step 3: Add Bitcoin
@@ -45,6 +45,10 @@ SUBFROST does not index `ord` at this time. You must transfer Ordinals, Runes an
 You do not have to manually wrap your BTC. When you swap from BTC, the app atomically wraps your Bitcoin into frBTC and performs the swap in a single step. The wrapping is completely abstracted away.
 
 If you just want frBTC directly, wrapping is a 1:1 conversion.
+
+:::info[New BTC waits a few blocks before you can spend it]
+BTC you just received can be spent only once it has enough confirmations and the wallet has checked it. Until then the wallet shows a line such as **"0.01 BTC waiting N more blocks"** under your BTC balance. See [Wallets](../using-subfrost/wallets#new-btc-waits-for-confirmations) for how many confirmations it needs.
+:::
 
 ## Step 4: Make your first swap
 

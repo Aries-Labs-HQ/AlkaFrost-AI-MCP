@@ -375,5 +375,5 @@ contract MyScriptTest is Test {
 
 ## See Also
 
-- [BRC2.0 Integration](./brc20-prog) — Deploy and call BRC2.0 contracts
-- [frBTC - Alkanes](./wrapping-frBTC) — frBTC on the Alkanes protocol
+- [BRC2.0 Integration](./brc20-prog): deploy and call BRC2.0 contracts
+- [frBTC - Alkanes](./wrapping-frBTC): frBTC on the Alkanes protocol

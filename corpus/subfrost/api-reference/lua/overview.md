@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/lua/overview
 
 > Execute server-side Lua scripts with full RPC access to reduce round trips and combine related queries.
 
-Subfrost supports server-side Lua script execution, enabling complex operations with minimal API calls. Scripts have full access to RPC methods through the `_RPC` global table.
+SUBFROST supports server-side Lua script execution, enabling complex operations with minimal API calls. Scripts have full access to RPC methods through the `_RPC` global table.
 
 ## Why Lua Scripting?
 

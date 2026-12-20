@@ -21,7 +21,6 @@ POST https://mainnet.subfrost.io/v4/jsonrpc/brc20-prog
 Also available on other networks:
 
 - Signet: `https://signet.subfrost.io/v4/jsonrpc/brc20-prog`
-- Regtest: `https://regtest.subfrost.io/v4/jsonrpc/brc20-prog`
 
 With API key: `https://mainnet.subfrost.io/v4/{api_key}/brc20-prog`
 

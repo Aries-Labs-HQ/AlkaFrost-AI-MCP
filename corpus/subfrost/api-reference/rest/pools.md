@@ -10,6 +10,13 @@ source_url: https://docs.subfrost.io/api-reference/rest/pools
 
 Query and interact with alkanes AMM liquidity pools.
 
+Every endpoint takes the AMM's factory id. Two AMMs are on chain:
+
+- `4:333052`: the SUBFROST AMM, the factory of the SUBFROST (v2) pools (DIESEL/frBTC is `2:96884`). The examples below use it.
+- `4:65522`: the Oyl AMM, the factory of the Oyl (v1) pools (its DIESEL/frBTC pool `2:77087` is delisted in the SUBFROST app).
+
+For prices, 24 h volumes and per-swap events of the SUBFROST AMM without an API key, see the [Market Data API](../market-data).
+
 ## get-pools
 
 List all liquidity pools for a factory.
@@ -25,7 +32,7 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-pools \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}}'
 ```
 
 ---
@@ -45,7 +52,7 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-all-pools-details \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}}'
 ```
 
 ---
@@ -66,7 +73,7 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-pool-details \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}, "poolId": {"block": "4", "tx": "1"}}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}, "poolId": {"block": "2", "tx": "96884"}}'
 ```
 
 ---
@@ -86,7 +93,7 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-all-token-pairs \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}}'
 ```
 
 ---
@@ -107,7 +114,7 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-token-pairs \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}, "alkaneId": {"block": "4", "tx": "65522"}}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}, "alkaneId": {"block": "2", "tx": "0"}}'
 ```
 
 ---
@@ -128,30 +135,35 @@ Example request:
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/address-positions \
   -H "Content-Type: application/json" \
-  -d '{"factoryId": {"block": "4", "tx": "65522"}, "address": "bc1p..."}'
+  -d '{"factoryId": {"block": "4", "tx": "333052"}, "address": "bc1p..."}'
 ```
 
 ---
 
 ## get-alkane-swap-pair-details
 
-Get swap pair details for a specific alkane token.
+Get swap pair details for a pair of alkane tokens.
 
 **Endpoint:** `POST /get-alkane-swap-pair-details`
 
 **Parameters:**
 
-- `tokenId` (object) - Token ID with `block` and `tx` fields
+- `tokenAId` (object) - First token ID with `block` and `tx` fields
+- `tokenBId` (object) - Second token ID with `block` and `tx` fields
 - `factoryId` (object) - Factory ID with `block` and `tx` fields
-- `page` (number, optional) - Page number
-- `limit` (number, optional) - Maximum results
 
-Example request:
+Example request (DIESEL `2:0` and frBTC `32:0` on the SUBFROST AMM):
 
 ```bash
 curl -X POST https://mainnet.subfrost.io/v4/api/get-alkane-swap-pair-details \
   -H "Content-Type: application/json" \
-  -d '{"tokenId": {"block": "4", "tx": "65522"}, "factoryId": {"block": "4", "tx": "65522"}, "limit": 20}'
+  -d '{"tokenAId": {"block": "2", "tx": "0"}, "tokenBId": {"block": "32", "tx": "0"}, "factoryId": {"block": "4", "tx": "333052"}}'
+```
+
+The list in `data` may be empty. On 11 December 2026 this request returned:
+
+```json
+{"statusCode": 200, "data": []}
 ```
 
 ---
@@ -163,7 +175,7 @@ class AMMClient {
   constructor(apiKey, network = 'mainnet') {
     this.baseUrl = `https://${network}.subfrost.io/v4/api`;
     this.apiKey = apiKey;
-    this.factoryId = { block: "4", tx: "65522" };
+    this.factoryId = { block: "4", tx: "333052" };
   }
 
   async post(endpoint, body = {}) {

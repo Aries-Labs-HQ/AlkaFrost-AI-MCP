@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-20
+
+The first official release.
 
 ### Safety
 - The `alkafrost_rpc` passthrough is stricter. It accepts only method names
@@ -23,6 +25,11 @@
 - Without an API key, chain tools say that `SUBFROST_API_KEY` is not set.
 
 ### Docs
+- The corpus is re-pulled from the official SUBFROST docs and alkanes-rs: 156
+  docs, up from 119. New pages cover Tundra lending, frUSD and synthetic assets,
+  vaults (FIRE, cFIRE, Permafrost), peer services, signer groups, Fractal, the
+  regtest faucet, market data and Alkane verification. Pages SUBFROST no longer
+  publishes are gone.
 - A new README with a banner and a how-it-works diagram. Every statement in it
   was checked against the code. It now says the server reads its settings from
   the environment and does not load a `.env` file.
@@ -33,6 +40,9 @@
 - `npm test` builds the server and runs the tests with Node's built-in test
   runner. They need no network and no API key. They also check that the
   README's tool list and counts match the server.
+- `npm run check:public` no longer reports a 20-byte EVM address (such as an
+  ERC-20 contract in upstream docs) as a secret. 32-byte hex values are still
+  reported.
 - `npm run check:public` scans the repository for credentials, IP addresses and
   home-directory paths.
 - CI runs the build, the tests and the public check on Node 20 and 22 for every

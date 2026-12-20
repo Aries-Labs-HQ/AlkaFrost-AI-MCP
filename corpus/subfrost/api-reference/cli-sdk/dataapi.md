@@ -145,7 +145,7 @@ alkanes-cli -p mainnet \
   dataapi get-pools
 ```
 
-Uses factory 4:65522 by default.
+Uses factory 4:65522 (the Oyl AMM) by default.
 
 **Example Output:**
 

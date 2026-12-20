@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/lua/examples
 
 > Real-world Lua scripts demonstrating common use cases, including multicall, balance aggregation, and confirmation checks.
 
-Real-world Lua scripts demonstrating common use cases. These examples are from the Subfrost reference implementation.
+Real-world Lua scripts demonstrating common use cases. These examples are from the SUBFROST reference implementation.
 
 ## multicall.lua
 

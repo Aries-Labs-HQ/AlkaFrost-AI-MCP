@@ -158,14 +158,19 @@ Get the bytecode of an alkane contract.
 
 ### alkanes_simulate
 
-Simulate an alkane transaction.
+Simulate an alkane call without broadcasting it. Use it to read a contract's views, or to check a call before you sign it.
 
 **Parameters:**
 
 - **0** (object): Simulation request
-- **1** (string): Block tag (optional)
+  - `target`: the contract to call, `{ "block": "<block>", "tx": "<tx>" }`, as decimal strings
+  - `inputs`: the opcode, then its arguments, as decimal strings
+  - `alkanes`: the alkanes sent with the call, each `{ "id": { "block": "…", "tx": "…" }, "value": "…" }`; `[]` for none
+  - `transaction`, `block`: raw hex, `"0x"` when you have none
+  - `height`: the block height to simulate at, as a decimal string
+  - `txindex`, `vout`: numbers, `0` for a view
 
-**Request:**
+**Request:** read frBTC's wrap premium (`32:0`, opcode 104):
 
 ```json
 {
@@ -173,18 +178,40 @@ Simulate an alkane transaction.
   "method": "alkanes_simulate",
   "params": [
     {
-      "alkaneId": { "block": 840000, "tx": 1 },
-      "inputs": ["0x..."],
-      "target": { "block": 840000, "tx": 2 },
-      "pointer": 0,
-      "refundPointer": 0,
-      "vout": 0,
-      "data": "0x..."
+      "target": { "block": "32", "tx": "0" },
+      "inputs": ["104"],
+      "alkanes": [],
+      "transaction": "0x",
+      "block": "0x",
+      "height": "978300",
+      "txindex": 0,
+      "vout": 0
     }
   ],
   "id": 1
 }
 ```
+
+**Response:**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "execution": {
+      "alkanes": [],
+      "data": "0xa0860100000000000000000000000000",
+      "error": null,
+      "storage": []
+    },
+    "gasUsed": 49576,
+    "status": 0
+  },
+  "id": 1
+}
+```
+
+`data` is the return value: here a little-endian `u128`, `0x0186a0` = 100,000, the premium per 100,000,000 (0.1%). `status` is `0` on success; on a revert it is non-zero and `execution.error` says why.
 
 ---
 

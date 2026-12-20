@@ -1,16 +1,24 @@
 ---
-title: Lending Protocol
+title: Peer-to-Peer Loans: Deep Dive (retired)
 source: subfrost
-source_url: https://docs.subfrost.io/key-components/lending
+source_url: https://docs.subfrost.io/legacy/p2p-lending-deep-dive
 ---
 
-# Lending Protocol
+# Peer-to-Peer Loans: Deep Dive (retired)
 
-> :::note Audience
-> This is the **technical / developer deep-dive**: the on-chain contract, the PSBT structure, the
-> SIGHASH scheme, and the settlement mechanics. If you just want to lend or borrow in the app, see
-> [**Lending & Borrowing**](../using-subfrost/lending) for the user guide.
-> :::
+> The retired peer-to-peer loan contract, its PSBT structure, SIGHASH scheme and settlement mechanics. Kept for reference.
+
+:::warning[Retired product]
+This page describes the **peer-to-peer loan market** (fixed-term loans, template `4:47876`). The SUBFROST app no longer offers it, and it should not be used for new loans. It is kept here as a record of how those loans worked.
+
+Lending in SUBFROST today is **TUNDRA**, a pooled lending protocol. Start with [Lending (TUNDRA)](../using-subfrost/lending).
+:::
+
+:::note Audience
+This is the **technical / developer deep-dive**: the on-chain contract, the PSBT structure, the
+SIGHASH scheme, and the settlement mechanics. If you just want to lend or borrow in the app, see
+[**Lending & Borrowing**](./p2p-lending) for the user guide.
+:::
 
 SUBFROST lending is a **peer-to-peer, fixed-term, over-collateralized loan market** for Alkanes
 tokens, settled in a **single Bitcoin transaction** via a pre-signed PSBT escrow. There is no pooled
@@ -19,7 +27,7 @@ atomically creates the loan, delivers the borrowed tokens, and locks the collate
 cloned loan contract.
 
 It is built on the `lending-contract-psbt` Alkanes contract. Every loan is its own on-chain contract
-instance, so a loan's entire lifecycle — repayment, collateral release, default, liquidation — is
+instance, so a loan's entire lifecycle (repayment, collateral release, default, liquidation) is
 enforced by code, not by a counterparty.
 
 ---
@@ -29,10 +37,10 @@ enforced by code, not by a counterparty.
 - **Off-chain order book, on-chain settlement.** Makers publish offers to a database. Posting
   **broadcasts a small "prep" transaction** (which carves the exact loan/collateral amount out of the
   maker's funding, so the leftover balance stays spendable), but the **settlement PSBT stays
-  un-broadcast**. Nothing settles until a taker accepts — at which point a single settlement
+  un-broadcast**. Nothing settles until a taker accepts, at which point a single settlement
   transaction is assembled and broadcast.
 - **One transaction = one loan.** The settlement tx clones the loan-contract template, initializes it
-  with the agreed terms, hands the loan token to the borrower, and locks the collateral — atomically.
+  with the agreed terms, hands the loan token to the borrower, and locks the collateral, atomically.
   The loan is `ACTIVE` the moment it confirms.
 - **No bearer token, no admin.** A party's identity is simply the `scriptPubKey` they receive at in
   the settlement. Every later action (repay, claim) is authorized by spending to / committing that
@@ -55,8 +63,8 @@ A loan has two parties and a fixed set of terms:
 
 The **maker** is whoever publishes the offer; the **taker** accepts it. Either side can be the maker:
 
-- **Lend offer** — maker is the **creditor** (brings the loan token). A taker borrows against it.
-- **Loan request** — maker is the **debitor** (brings the collateral). A taker fills it by lending.
+- **Lend offer**: the maker is the **creditor** (brings the loan token). A taker borrows against it.
+- **Loan request**: the maker is the **debitor** (brings the collateral). A taker fills it by lending.
 
 Internally the contract only knows **creditor** (lender) and **debitor** (borrower); the maker/taker
 distinction is purely about who published the offer.
@@ -86,7 +94,7 @@ distinction is purely about who published the offer.
 A single `lending-contract-psbt` **template** is deployed at a block-4 slot
 (`LENDING_PSBT_TEMPLATE_ID`, e.g. `4:47876` on devnet). Each loan is a **block-6 clone** of that
 template, produced *inside the settlement transaction's first protostone*. The clone becomes a child
-contract at `[2:seq]` and is `LOAN_ACTIVE` immediately. There is **no factory contract** — the host's
+contract at `[2:seq]` and is `LOAN_ACTIVE` immediately. There is **no factory contract**: the host's
 block-6 clone mechanism creates each loan directly.
 
 ### State machine
@@ -149,11 +157,11 @@ Which party is creditor vs debitor maps onto outputs 2/3 by the maker's role:
 
 ### The two protostones (the OP_RETURN at vout 0)
 
-- **p0 — Initialize message.** Target `{6, templateTx}` (clone the template), opcode `0`, with the
-  terms as calldata. Its `pointer` is the **debitor output** — so the borrowed loan token routes to
-  the borrower. Its `refundPointer` is **p1's shadow vout** — so if anything reverts, the inputs flow
+- **p0: Initialize message.** Target `{6, templateTx}` (clone the template), opcode `0`, with the
+  terms as calldata. Its `pointer` is the **debitor output**, so the borrowed loan token routes to
+  the borrower. Its `refundPointer` is **p1's shadow vout**, so if anything reverts, the inputs flow
   into the splitter instead of being lost.
-- **p1 — refund splitter (edicts only).** On the revert path it returns the **loan token → creditor**
+- **p1: refund splitter (edicts only).** On the revert path it returns the **loan token → creditor**
   and the **collateral → debitor** (amount `0` = "all"), making both parties whole if the clone+init
   fails.
 
@@ -164,18 +172,18 @@ collateral_token(block,tx) · collateral_amount · loan_token(block,tx) · loan_
   · duration_blocks · desired_apr(bp) · creditor_output · debitor_output
 ```
 
-The Initialize message's `pointer` **must equal `debitor_output`** — this is how the contract knows
+The Initialize message's `pointer` **must equal `debitor_output`**: this is how the contract knows
 which output is the borrower (and therefore the loan recipient).
 
-### The SIGHASH scheme — why an escrow works
+### The SIGHASH scheme: why an escrow works
 
 This is the heart of the design. The maker signs **before the taker even exists**, yet the taker can
 complete the tx without invalidating the maker's signatures:
 
 - **Maker inputs (0,1,2) → `SIGHASH_SINGLE | ANYONECANPAY` (0x83).** `SINGLE` makes each maker input
-  commit to **only its own corresponding output** (so the maker pre-commits outputs 0,1,2 — the
+  commit to **only its own corresponding output** (so the maker pre-commits outputs 0,1,2: the
   OP_RETURN, the protocol fee, and their own receive). `ANYONECANPAY` makes each input commit to
-  **only itself**, not the other inputs — so the taker can freely append input 3 later.
+  **only itself**, not the other inputs, so the taker can freely append input 3 later.
 - **Taker input (3) → `SIGHASH_ALL` (0x01).** Signed last, it commits the **entire assembled tx**
   (all inputs + all outputs, including the taker's own output 3), locking it in place.
 
@@ -186,7 +194,7 @@ later add their input + output and finalize, and the maker's commitment still ve
 
 The maker's partial tx has **outputs worth more than its inputs** (its three dust inputs ≈ 1,638 sats,
 but it commits the 3,000-sat protocol fee + dust outputs). That negative balance makes the partial tx
-**impossible to broadcast on its own** — it stays inert until the taker adds an input that funds the
+**impossible to broadcast on its own**: it stays inert until the taker adds an input that funds the
 deficit + the miner fee. This is deliberate: it prevents a published offer's PSBT from being
 broadcast early or out of context, and routes a small protocol fee to the treasury on every
 settlement.
@@ -197,7 +205,7 @@ settlement.
 
 ### 1. Exact-amount UTXOs (the "prep")
 
-The contract requires the **incoming alkanes to equal the agreed amounts exactly** — there is no
+The contract requires the **incoming alkanes to equal the agreed amounts exactly**: there is no
 edict-shifter in the settlement OP_RETURN to peel off excess. So before signing, each party splits
 their token UTXO into exact-amount pieces with a small **prep transaction**:
 
@@ -211,21 +219,21 @@ their token UTXO into exact-amount pieces with a small **prep transaction**:
 The prep's leading edict peels exactly the needed amount to a dedicated output and routes the
 leftover (excess token + BTC) to change.
 
-### 2. Maker side — building the offer
+### 2. Maker side: building the offer
 
 When a maker publishes an offer, the client:
 
-1. Builds and signs the **prep**, and **broadcasts it right away** — immediately after the
+1. Builds and signs the **prep**, and **broadcasts it right away**, immediately after the
    settlement-signature gate. Both signatures come under a single wallet approval, and the prep
    only goes out once that gate has passed, so a refused signature leaves nothing on chain.
 2. Builds the **partial settlement PSBT** (3 maker inputs `0x83`, the 3 committed outputs, the
    OP_RETURN) and signs the maker's inputs.
 3. POSTs the signed prep hex + the partial PSBT + the terms to the offer-book database. The stored
-   hex is no longer what puts the prep on chain — it is the taker's idempotent re-broadcast
+   hex is no longer what puts the prep on chain: it is the taker's idempotent re-broadcast
    fallback for mempool eviction.
 
 The maker can then go offline. The prep spends the maker's UTXOs into the maker's own outputs, so
-**the funds stay in the maker's wallet** — but the prep is a real transaction, and the maker pays
+**the funds stay in the maker's wallet**. But the prep is a real transaction, and the maker pays
 its miner fee at post time whether or not the offer is ever taken.
 
 :::info[Offers created before 2026-07-12]
@@ -234,14 +242,14 @@ settlement. Offers from that era still sit in the offer book, which is why the t
 re-broadcast fallback below.
 :::
 
-### 3. Taker side — accepting (one broadcast)
+### 3. Taker side: accepting (one broadcast)
 
 When a taker accepts:
 
 1. Builds + signs their own **prep** (their token + a BTC fee budget) and broadcasts it.
 2. **Appends** their input (input 3, `SIGHASH_ALL`) and receive output (vout 3) to the maker's
    partial PSBT, then signs input 3. The maker's `0x83` signatures survive untouched.
-3. Broadcasts the **settlement** — a child of their own just-broadcast prep. The maker's prep has
+3. Broadcasts the **settlement**, a child of their own just-broadcast prep. The maker's prep has
    been on chain since the offer was posted, so it is a settled parent, not a package member.
 
 Before broadcasting, the taker probes whether the maker's prep is visible on chain. It normally is,
@@ -250,7 +258,7 @@ broadcast-at-create, does the taker re-broadcast the stored hex.
 
 ### 4. Dynamic fee (carrying the taker's prep)
 
-The settlement spends **one unconfirmed parent** — the taker's own prep — so the taker sizes the
+The settlement spends **one unconfirmed parent**, the taker's own prep, so the taker sizes the
 settlement's fee to carry that pair at the chosen fee rate (Child-Pays-For-Parent).
 `computePackageSettlementFee` computes `max(ceil(feeRate × packageVsize) − prepsAlreadyPaid,
 ceil(feeRate × settlementVsize))`. `packageVsize` covers the taker prep plus the settlement; the
@@ -264,7 +272,7 @@ deficit is already covered.
 
 After settlement the loan is `ACTIVE`. The portfolio surfaces the right action per party + state.
 
-### Repay and reclaim (borrower) — one transaction
+### Repay and reclaim (borrower): one transaction
 
 The borrower's "Repay and reclaim" combines **two** operations in a single tx by appending a second
 protostone:
@@ -278,7 +286,7 @@ protostone:
 Protostones execute **in order within the tx**, so `ClaimCollateral` (op 3) sees the just-`REPAID`
 state and releases the collateral. One click takes the loan `ACTIVE → REPAID → COLLATERAL_CLAIMED`.
 
-### Default and claim (lender) — one transaction
+### Default and claim (lender): one transaction
 
 Symmetrically, once the deadline passes, the lender's "Default & claim" combines:
 
@@ -317,7 +325,7 @@ APR_PRECISION  = 10_000          (basis-point denominator)
 BLOCKS_PER_YEAR = 52_560
 ```
 
-Example — 1 DIESEL at 12.5% APR for 1008 blocks:
+Example: 1 DIESEL at 12.5% APR for 1008 blocks:
 `100_000_000 × 1250 × 1008 / (10_000 × 52_560) = 239,726` → repayment `1.00239726 DIESEL`.
 
 Because it's deterministic from the terms, the exact repayment is known at offer time and computable
@@ -327,7 +335,7 @@ in any later state (the on-chain `GetRepaymentAmount` view only returns it while
 
 ## Off-chain offer book
 
-Offers live in **PostgreSQL**, with **complete physical isolation per network** — a separate database
+Offers live in **PostgreSQL**, with **complete physical isolation per network**: a separate database
 per network (`subfrost_devnet`, `subfrost_mainnet`, …), selected at request time. There is no shared
 offers table, so a devnet test loan can never appear on mainnet. (Identity/auth data stays on the
 shared default database; those are global, not per-network.)
@@ -335,7 +343,7 @@ shared default database; those are global, not per-network.)
 Each open offer row holds only the **off-chain matching data**: the terms, the maker's role +
 address, the signed **partial PSBT**, the signed **prep tx hex** kept as a re-broadcast fallback,
 and a status
-(`open → taken | cancelled`). Once a loan settles, **nothing about it is read from the DB** — the
+(`open → taken | cancelled`). Once a loan settles, **nothing about it is read from the DB**: the
 live loan lives entirely on-chain.
 
 ### Ownership of edits / deletes
@@ -348,12 +356,12 @@ request must carry the connected wallet's address and it must equal the offer's 
 
 An offer is only valid while the three settlement outputs of its prep, `prepTxid:0..2`, are unspent.
 Those are the maker's `SIGHASH_SINGLE` inputs, so spending one elsewhere invalidates the signed
-partial and the offer can never settle — which is why the wallet treats them as locked for as long
+partial and the offer can never settle. That is why the wallet treats them as locked for as long
 as the offer is open, while the prep's change outputs return to the normal spendable set. On a
 legacy deferred offer the same reasoning applies one step earlier, to the prep's own inputs, since
 spending those double-spends a prep that has not been broadcast yet. The list endpoint prunes
 offers that fail this check: on networks the server can reach it **deletes** them; where the chain is only reachable in the
-browser (devnet) the client **hides** them. If the UTXO check is unavailable it does **not** prune —
+browser (devnet) the client **hides** them. If the UTXO check is unavailable it does **not** prune:
 it surfaces a loading state rather than risk deleting a live offer.
 
 ---
@@ -369,7 +377,7 @@ Active and historical loans are read **from the chain via the indexer (espo / qu
    `GetTimeRemaining`).
 
 The UI shows an **effective state**: an `ACTIVE` loan past its deadline is displayed as **Defaulted**
-(red) even before anyone calls `TriggerDefault`, and the borrower's repay action is withdrawn — the
+(red) even before anyone calls `TriggerDefault`, and the borrower's repay action is withdrawn. The
 on-chain state only flips to `DEFAULTED` once someone triggers it. Time remaining is computed as
 `deadline − current_tip_height`.
 
@@ -397,14 +405,14 @@ faucet keep clean BTC).
 
 The `/lend` page mirrors the swap UI:
 
-- **`/lend`** — a markets table of lendable tokens with average APY (same style as the markets tab).
-- **`/lend?lend=<id>&collateral=<id>`** — a pair view: an **order book** on the left (loan *requests*
+- **`/lend`**: a markets table of lendable tokens with average APY (same style as the markets tab).
+- **`/lend?lend=<id>&collateral=<id>`**: a pair view, with an **order book** on the left (loan *requests*
   on top, loan *offers* on the bottom, sorted by APY like a sell/buy book) and a Lend/Borrow **form**
   on the right.
 - A bottom **My Loans** section with tabs: **Active Loans**, **Closed Loans**, **My Offers**.
 
 Taking an offer or running a lifecycle action opens a confirmation modal (loan summary, what you put
-in / get out, fee rate, and — for borrowers — a collateral-forfeiture warning).
+in / get out, fee rate, and, for borrowers, a collateral-forfeiture warning).
 
 ---
 
@@ -417,7 +425,7 @@ chain and setting its slot in config, a per-network offer-book database, and an 
 
 ---
 
-## Security properties — summary
+## Security properties: summary
 
 - **Atomic settlement.** The loan, the loan delivery, and the collateral lock all happen in one tx;
   if the clone+init reverts, the refund splitter returns both legs to their owners.

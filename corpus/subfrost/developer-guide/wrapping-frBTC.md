@@ -250,5 +250,5 @@ alkanes-cli alkanes getbalance bc1p...
 
 ## See Also
 
-- [Alkanes Integration](./alkanes-integration) — CLI reference for Alkanes
-- [Alkanes Metaprotocol](../key-components/alkanes) — Protocol overview
+- [Alkanes Integration](./alkanes-integration): CLI reference for Alkanes
+- [Alkanes Metaprotocol](../key-components/alkanes): protocol overview
