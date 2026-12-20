@@ -29,7 +29,7 @@ OP_FALSE OP_IF
 OP_ENDIF
 ```
 
-The critical security feature is the `<pubkey> CHECKSIG` at the start—this ensures only the holder of the ephemeral private key can create a valid reveal transaction, preventing frontrunning attacks.
+The critical security feature is the `<pubkey> CHECKSIG` at the start: it ensures only the holder of the ephemeral private key can create a valid reveal transaction, preventing frontrunning attacks.
 
 ### Payload Types
 
@@ -109,7 +109,7 @@ BRC2.0 implements a hybrid defense:
 1. **Pre-build all transactions** before any are broadcast
 2. **Pre-sign all transactions** with RBF-enabled sequences
 3. **Broadcast atomically** in a single RPC batch call
-4. The reveal is already signed when commit hits mempool—attackers have no window
+4. The reveal is already signed when commit hits mempool, so attackers have no window
 
 The `Pubkey+CHECKSIG` in the reveal script means only the commit creator's signature is valid, making competing reveals impossible.
 
@@ -125,7 +125,7 @@ Where:
 - `sender`: The deployer's Ethereum-style address (derived from Bitcoin pubkey)
 - `nonce`: The deployer's transaction count (0 for first deployment)
 
-This allows predicting contract addresses before deployment—useful for setting up cross-contract references.
+This allows predicting contract addresses before deployment, which is useful for setting up cross-contract references.
 
 ## ABI Encoding
 
@@ -160,7 +160,7 @@ BRC2.0 uses the "dummy transaction technique" for exact fee calculation:
 2. Calculate exact virtual size (vsize) from the dummy
 3. Commit output = inscription_output (546 sats) + (reveal_vsize × fee_rate)
 
-This precision is critical—too little causes reveal failure, too much wastes sats.
+This precision is critical: too little causes reveal failure, too much wastes sats.
 
 ## Inscription Protection
 
@@ -182,5 +182,5 @@ The mempool indexer traces inscription state through unconfirmed transactions, a
 
 ## See Also
 
-- [BRC2.0 Integration](../developer-guide/brc20-prog) — How to deploy and call contracts
-- [Alkanes Metaprotocol](./alkanes) — Token-focused operations
+- [BRC2.0 Integration](../developer-guide/brc20-prog): how to deploy and call contracts
+- [Alkanes Metaprotocol](./alkanes): token-focused operations

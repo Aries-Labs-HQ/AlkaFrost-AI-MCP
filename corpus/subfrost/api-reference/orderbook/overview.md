@@ -13,15 +13,15 @@ source_url: https://docs.subfrost.io/api-reference/orderbook/overview
 > change without notice. Treat it as preview; don't build production-critical
 > flows on it yet.
 
-The Subfrost **Orderbook API** is a live read + stream surface over the
+The SUBFROST **Orderbook API** is a live read + stream surface over the
 off-chain **PSBT order books** that settle on Bitcoin via alkanes. It gives you
 real-time snapshots (REST) and a firehose (WebSocket) of open orders across two
 sources:
 
 - **orbitals**: orbital NFT ↔ DIESEL listings and offers (module / collection markets)
-- **lending**: pre-signed loan-offer PSBTs, creditor/debitor (asset-pair markets)
+- **lending**: pre-signed loan-offer PSBTs, creditor/debitor (asset-pair markets). These are the books of the retired [peer-to-peer loan market](../../legacy/p2p-lending). TUNDRA, the current lending protocol, has no order book: its markets are pools you read directly ([developer guide](../../developer-guide/tundra-lending)).
 
-Subfrost is the source of truth for the underlying orders; this API is a
+SUBFROST is the source of truth for the underlying orders; this API is a
 low-latency, read-optimized replica, so a delta you receive on the WebSocket is
 always durably queryable via REST.
 

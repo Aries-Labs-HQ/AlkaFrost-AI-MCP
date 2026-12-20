@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/platform/overview
 
 > The SUBFROST API Platform dashboard for managing API access, monitoring usage, and configuring authentication.
 
-The Subfrost API Platform provides a comprehensive dashboard for managing your API access, monitoring usage, and configuring authentication.
+The SUBFROST API Platform provides a comprehensive dashboard for managing your API access, monitoring usage, and configuring authentication.
 
 ## Dashboard Features
 

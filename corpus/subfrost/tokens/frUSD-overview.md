@@ -15,6 +15,17 @@ It is live on mainnet at alkane id `4:1776`.
 
 The point of frUSD is a BTC/USD market that clears on proof-of-work. Until today, stablecoins settle elsewhere and always require users to bridge their BTC onto another chain, or use a centralized exchange to swap it for USD. frUSD settles where BTC already is.
 
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | A US-dollar token on Bitcoin L1, fully reserved by USDC or USDT deposited on Ethereum and held as Curve 3pool LP. |
+| **How to get it** | Swap for it in the frUSD/frBTC pool, mint it by bridging USDC or USDT from Ethereum (or from Base, BNB Chain or Polygon), or receive it. See [How can I get frUSD?](#how-can-i-get-frusd). |
+| **How to redeem** | Burn frUSD on Bitcoin; the value is released on Ethereum, or on Base, BNB Chain or Polygon. The minimum is 10 frUSD. See [Option 2](#option-2-mint-it-by-bridging-usdc-or-usdt-from-ethereum). |
+| **Status** | Live: the token, minting and burning. See [What is live today](#what-is-live-today). |
+| **Fees** | Bridging in, and burning back out, each cost $1.99 plus 0.10%. The frUSD/frBTC pool is a CryptoSwap pool with its own fee: see [Pools & Liquidity](../using-subfrost/pools-liquidity#the-swap-fee-and-what-you-earn). |
+| **Contract ids** | Bitcoin: frUSD `4:1776`, the frUSD/frBTC pool `4:1778`. The Ethereum vault and the other chains' contracts: see [Signer Groups and Contracts](../protocol/signer-groups-and-contracts#contracts). |
+
 ## Where the dollars are
 
 frUSD is **fully reserved, not algorithmic**. There is no on-chain collateral ratio to watch and no liquidation engine. Each frUSD exists because someone deposited a dollar-denominated stablecoin on Ethereum:
@@ -164,6 +175,8 @@ In the app, choose USDC or USDT as what you are paying with and `frUSD` as what 
 
 If you would rather drive it yourself, [BTC/USD Commands](../api-reference/cli-sdk/btcusd) prints the same two calls for you to sign in your own wallet.
 
+USDC and USDT on **Base, BNB Chain and Polygon** can be deposited too, by a signed intent that bridges them to Ethereum first: see [frUSD Deposits from Other Chains](../protocol/frusd-cross-chain-deposits). Burning back out can likewise land on Base, BNB Chain or Polygon. [Encoding Pegs and Swaps](../developer-guide/encoding-pegs-and-swaps) has the encodings for both directions.
+
 :::warning[A plain transfer to the vault is not a deposit]
 The deposit must be made through the bridge contract's own deposit call, which carries the instruction naming your Bitcoin address. **Sending USDC or USDT to the vault address as an ordinary token transfer does not mint anything**: it arrives with no instruction attached, and there is no automatic route back.
 :::
@@ -190,5 +203,6 @@ Being specific about status matters, so here is where each piece stands.
 - [Swap](../using-subfrost/swap): trade BTC against USD through the frUSD/frBTC pool.
 - [Pools & Liquidity](../using-subfrost/pools-liquidity): what providing liquidity to that pool pays, and how its fee differs from a standard AMM pool.
 - [BTC/USD Commands](../api-reference/cli-sdk/btcusd): read the pool, quote a trade, or prepare a bridge deposit from the command line.
+- [Signer Groups and Contracts](../protocol/signer-groups-and-contracts): the frUSD signer group's address on both chains, and every contract on the way in and out.
 - [frBTC Overview](./frBTC-overview): the wrapped-BTC asset frUSD trades against, and how the two custody stories differ.
 - [Every Stablecoin Has an Off-Switch. frUSD Doesn't.](https://subfrost.io/articles/frusd-off-switch-free-finance): the essay making the case for why a dollar that settles on Bitcoin is worth building. It argues the destination; this page documents what is built today.

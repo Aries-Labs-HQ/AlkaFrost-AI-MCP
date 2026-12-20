@@ -30,6 +30,11 @@ const PLACEHOLDERS = /^(?:replace-me|your[-_]?key(?:[-_]here)?|your[-_]api[-_]ke
 const CODE_REF = /^(?:[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+|[A-Z][A-Z0-9_]*|[a-z][A-Za-z]*)$/;
 const isValue = (v) => !PLACEHOLDERS.test(v) && !CODE_REF.test(v);
 
+// A 20-byte EVM address (0x + 40 hex) is public by nature, e.g. an ERC-20
+// contract under a "token" key in upstream docs. A private key is 32 bytes, so
+// it is not covered by this.
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
 function entropy(s) {
   const counts = {};
   for (const c of s) counts[c] = (counts[c] ?? 0) + 1;
@@ -42,7 +47,7 @@ const CREDENTIAL_RULES = [
   ["WIF private key", (l) => new RegExp(`(?:^|[^${BASE58}])[5KLc9][${BASE58}]{50,51}(?![${BASE58}])`).test(l)],
   ["secret-like assignment", (l) => {
     const re = /(api[_-]?key|secret|token|passw(?:or)?d|private[_-]?key|auth)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-+/=.]{20,})/gi;
-    for (const m of l.matchAll(re)) if (entropy(m[2]) >= 3.5 && isValue(m[2])) return true;
+    for (const m of l.matchAll(re)) if (entropy(m[2]) >= 3.5 && isValue(m[2]) && !EVM_ADDRESS.test(m[2])) return true;
     return false;
   }],
   ["SUBFROST key", (l) => {

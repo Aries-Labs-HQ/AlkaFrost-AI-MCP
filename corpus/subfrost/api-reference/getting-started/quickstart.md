@@ -29,7 +29,6 @@ Choose the network for your application:
 
 - **Mainnet:** `https://mainnet.subfrost.io`
 - **Signet:** `https://signet.subfrost.io`
-- **Regtest:** `https://regtest.subfrost.io`
 
 ## Making your first request
 

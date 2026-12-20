@@ -37,11 +37,6 @@ The CLI can connect to SUBFROST APIs on different networks:
 - JSON-RPC: `https://signet.subfrost.io/v4/jsonrpc`
 - Data API: `https://signet.subfrost.io/v4/api`
 
-**Regtest**
-
-- JSON-RPC: `https://regtest.subfrost.io/v4/jsonrpc`
-- Data API: `https://regtest.subfrost.io/v4/api`
-
 ### Using Your API Key
 
 For higher rate limits, use your API key in the path:

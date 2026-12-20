@@ -6,22 +6,29 @@ source_url: https://docs.subfrost.io/using-subfrost/safety
 
 # Safety
 
-> Keep your Ordinals, Runes and BRC-20 assets safe when using SUBFROST.
+> How the SUBFROST web app treats inscriptions, BRC-20, runes and alkanes, and how to keep an inscription.
 
-SUBFROST works with Alkanes tokens on Bitcoin. If you also hold **Ordinals, Runes or BRC-20 assets**, there is one precaution you have to take, and it is not optional.
+SUBFROST works with Alkanes tokens on Bitcoin. If you also hold **inscriptions (Ordinals, including BRC-20)**, read this first.
 
-## Move your non-Alkanes assets to a different wallet
+## Inscriptions are not protected; runes and alkanes are kept
 
-> **Burn risk.** SUBFROST does not index `ord` at this time. You must transfer Ordinals, Runes and BRC-20 assets to a different wallet before interacting with our apps.
+On Bitcoin, inscriptions, runes and alkanes live on a specific coin (a UTXO). The SUBFROST web app checks every coin of the wallet you use with it, whichever wallet that is, before it builds a transaction:
 
-Here is why. On Bitcoin, these assets live on a specific coin (a UTXO). SUBFROST cannot see them, so it cannot avoid them: if one of those coins gets spent in the course of ordinary activity, **the asset on it is gone**. There is no recovery and no undo.
+- **Runes and alkanes are kept.** The app never burns runes: it leaves a coin carrying runes alone, or, when it spends that coin's BTC, keeps the runes in your wallet, on your change. It does not spend a coin carrying alkanes as BTC or as a fee.
+- **Inscriptions, including BRC-20, are not kept.** The app counts a coin that carries an inscription as plain BTC. A transaction that spends that coin can give the inscription to the miner as fee, or to the person you pay. One that stays on your change is still plain BTC to the app the next time. There is no recovery and no undo.
+
+The app uses your coins without inscriptions first, and spends a coin with an inscription only when the others do not cover the transaction and its fee. Before you sign such a transaction it stops and shows **This transaction spends inscriptions as plain BTC**, with each inscription and where it goes: it stays on your change, it goes to the miner as fee, or, in a BTC send, it goes to the recipient. When the app cannot tell where an inscription goes, the panel says so, and some of those transactions cannot be approved: the panel then offers only **Close**. Nothing is signed until you approve it; **Cancel** sends nothing. Some transactions still cannot use a coin with an inscription, and a coin that carries an inscription together with runes or alkanes is never spent this way. If a transaction needs such a coin, the app stops before you sign and nothing is sent (for example: "This transaction can't use BTC on coins that hold inscriptions yet. Nothing was sent.").
+
+The app's rule, which it shows when you connect a browser wallet or restore a wallet from its recovery phrase, and in Settings, is that inscriptions are spent as normal BTC.
+
+> **To keep an inscription, move it to another wallet before you use this wallet with SUBFROST.** If the app asks you to approve spending an inscription you want to keep, press **Cancel**. Then, or if the app stops a transaction because of an inscribed coin, move the inscription out or send plain BTC to this wallet, and try again.
 
 So keep two wallets:
 
 - A **dedicated wallet** for SUBFROST: wrapping, swapping, staking.
-- A **separate wallet** for your Ordinals, Runes and BRC-20 assets.
+- A **separate wallet** for your inscriptions and BRC-20.
 
-With them apart, nothing you do on SUBFROST can reach a coin that carries one.
+This page describes the SUBFROST web app. Other wallets, SUBFROST's own extension and Android app included, follow their own rules; keeping inscriptions in a separate wallet is safe with all of them.
 
 ## Protect your recovery phrase
 

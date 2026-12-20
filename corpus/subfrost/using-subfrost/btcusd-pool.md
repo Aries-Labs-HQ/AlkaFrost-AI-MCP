@@ -44,7 +44,7 @@ You can supply both sides of the pool and earn a share of what it charges. The f
 
 :::info This pool splits its fee differently
 
-Half of what this pool charges accrues to the protocol, so liquidity providers keep roughly **0.1% to 0.4%** of the volume, unlike the 0.8% a standard SUBFROST pool pays. [Pools & Liquidity](./pools-liquidity) has the details and is the page to read before you deposit.
+Half of what this pool charges accrues to the protocol, so liquidity providers keep roughly **0.1% to 0.4%** of the volume, unlike the 0.5% a SUBFROST (v2) pool pays by default. [Pools & Liquidity](./pools-liquidity) has the details and is the page to read before you deposit.
 
 :::
 

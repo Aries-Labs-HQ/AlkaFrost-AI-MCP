@@ -8,7 +8,7 @@ source_url: https://docs.subfrost.io/api-reference/rest/overview
 
 > High-level REST endpoints for alkanes, AMM pools, and blockchain data on the SUBFROST API.
 
-The Subfrost REST API provides high-level endpoints for alkanes, AMM pools, and blockchain data. These endpoints are part of the alkanes-data-api service.
+The SUBFROST REST API provides high-level endpoints for alkanes, AMM pools, and blockchain data. These endpoints are part of the alkanes-data-api service.
 
 ## Base URLs
 
@@ -16,7 +16,6 @@ Choose the network for your application:
 
 - **Mainnet:** `https://mainnet.subfrost.io/v4/api`
 - **Signet:** `https://signet.subfrost.io/v4/api`
-- **Regtest:** `https://regtest.subfrost.io/v4/api`
 
 **OPI (BRC-20 Indexer) Base URL:**
 

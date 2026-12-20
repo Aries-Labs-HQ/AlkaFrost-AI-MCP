@@ -14,15 +14,22 @@ FUEL is the SUBFROST protocol governance token, and also a utility token. It is 
 
 *FUEL tokenomics are not yet ready for public release, but the following information provides insight into its utility.*
 
-## Governance
+## At a glance
 
-`FUEL` token holders are the governors of the SUBFROST system. They are responsible for:
+| | |
+|---|---|
+| **What it is** | The SUBFROST protocol governance token, also a utility token. Not a gas token. |
+| **How to get it** | Earn it in the [PERMAFROST](../vaults/permafrost/overview) preseason, block 973,200 to block 986,500. See [Earning FUEL](#earning-fuel-permafrost). |
+| **How to redeem** | Not documented yet. |
+| **Status** | Planned. Its tokenomics are not public yet. |
+| **Fees** | Not documented yet. FUEL's value accrual comes from the frBTC wrap and unwrap fee: see [Value Accrual](#value-accrual). |
+| **Contract ids** | Not documented yet. |
 
-*   **Managing the `dxBTC` treasury:** Once dxBTC launches, `FUEL` holders will vote on which yield-generating strategies the `frBTC` held in the `dxBTC` alkane is deployed into.
-*   **Setting fees:** `FUEL` holders can vote to adjust the fees for wrapping/unwrapping BTC to/from `frBTC` and for other services on the network.
-*   **Upgrading the protocol:** `FUEL` holders can vote on proposals to upgrade the SUBFROST protocol and its various components.
+## Earning FUEL: PERMAFROST
 
-This decentralized governance model ensures that the SUBFROST protocol is always aligned with the interests of its users and stakeholders.
+The first FUEL reward program is the [PERMAFROST](../vaults/permafrost/overview) preseason, from block 973,200 to block 986,500. It goes to the people who build FUEL's key market, the BTC/USD pool: deposit into the PERMAFROST vault, put the cBTCUSD you receive in a farm, and the farm earns points every block. At the end of the preseason, your points over all farms' points set your share of its FUEL allocation.
+
+The size of that allocation and the rate at which points convert into FUEL have not been announced. Preseason FUEL is expected to vest over 180 days from distribution, and over no longer than 1 year. See [FUEL rewards](../vaults/permafrost/fuel-rewards).
 
 ## Value Accrual
 
@@ -31,5 +38,3 @@ The `FUEL` token is designed to accrue value from the economic activity on the S
 Currently, a small fee of 0.1% is charged for `wrap` and `unwrap` operations.
 
 A portion of these fees are used to buy back `FUEL` tokens from the open market and then burn them, creating a deflationary pressure on the token supply.
-
-Additionally, there will be time-locked staking to incentivize liquidity. Once dxBTC launches, holders will be able to stake FUEL/frBTC LP in gauges on our app to boost dxBTC yield. This flywheel ensures positive pressure on FUEL price and market health.

@@ -1,319 +1,316 @@
 ---
-title: Lending Protocol
+title: TUNDRA Lending Protocol
 source: subfrost
 source_url: https://docs.subfrost.io/protocol/lending
 ---
 
-# Lending Protocol
+# TUNDRA Lending Protocol
 
-> How a peer-to-peer loan settles in one Bitcoin transaction, using a pre-signed PSBT escrow.
+> How TUNDRA works. A Morpho Blue fork on alkanes, with a factory and one pool per market, pool units as the supply token, positions owned by Bitcoin scripts, the adaptive curve interest model, closed-form liquidation, the TUNDRACLE oracle and its freshness gate, and fees.
 
-If you just want to lend or borrow in the app, read [Lending](../using-subfrost/lending) instead. This page is the mechanism underneath it.
+This page is the mechanism underneath [Lending (TUNDRA)](../using-subfrost/lending). For reading markets and building transactions, see the [developer guide](../developer-guide/tundra-lending). For every contract id, see the [contract reference](../reference/tundra-contracts).
 
-SUBFROST lending is a **peer-to-peer, fixed-term, over-collateralized loan market** for Alkanes tokens, settled in a **single Bitcoin transaction** through a pre-signed PSBT escrow. There is no pooled liquidity and no custodian. A lender and a borrower agree on terms off chain, and one transaction atomically creates the loan, delivers the borrowed tokens, and locks the collateral in a freshly cloned loan contract.
+TUNDRA is a fork of [Morpho Blue](https://github.com/morpho-org/morpho-blue) running on alkanes. Where alkanes allows Morpho Blue's behaviour, it is reproduced exactly, constants included. Where it does not, the difference is stated below. What TUNDRA keeps above all is Morpho Blue's trust model: markets are created by anyone, a market's risk parameters are fixed forever, and governance cannot pause, seize or retune anything that is live.
 
-Every loan is its own on-chain contract instance, so a loan's entire lifecycle (repayment, collateral release, default) is enforced by code rather than by a counterparty.
+## Architecture
 
-## Core ideas
+```text
+               TUNDRA factory 4:881050
+     (registry: market id -> pool, enable-lists, fee settings)
+                 |                          |
+       pool 2:98445                   pool 2:98619
+  DIESEL -> frUSD market          DIESEL -> frBTC market
+  holds only its own tokens       holds only its own tokens
+        |        |                      |         |
+  oracle 4:727967   IRM 4:674184   oracle 4:727968
+        \______________ TUNDRACLE 4:9010 _____/
+```
 
-- **Off-chain order book, on-chain settlement.** Makers publish *signed but un-broadcast* offers. Nothing touches the chain until a taker accepts, at which point a single settlement transaction is assembled and broadcast.
-- **One transaction, one loan.** The settlement transaction clones the loan-contract template, initializes it with the agreed terms, hands the loan token to the borrower, and locks the collateral, atomically. The loan is `LOAN_ACTIVE` the moment it confirms.
-- **No bearer token, no admin.** A party's identity is simply the `scriptPubKey` of the output they receive at settlement. Every later action is authorized by committing that same script. There are no auth NFTs and no privileged roles.
-- **Fixed terms.** Interest is `principal × APR × duration`, not floating, so the exact repayment is known at creation and computable in any state.
+### The factory
 
-## Roles and terms
+The factory (`4:881050`) does four things:
 
-A loan has two parties and a fixed set of terms:
+- **Creates markets.** `CreateMarket` is permissionless. It clones the pool template (`4:668244`) for the new market, initializes the clone, verifies it, and records `market id -> pool` in its registry.
+- **Keeps the enable-lists.** A market can only use an interest rate model (IRM) and an LLTV that governance has enabled. Enabling is one-way: once enabled, an IRM or LLTV can never be disabled.
+- **Holds the fee settings.** The default fee every new market starts at (10% today) and the fee recipient.
+- **Answers discovery.** `GetPool(market id)` is the only authority on which contract serves a market.
 
-| Term | Meaning |
+The factory holds no user funds and has no user operations. Users call pools directly.
+
+### One pool per market
+
+Upstream Morpho Blue is one contract holding every market. TUNDRA instead clones a separate **pool** contract for each market. A pool holds only its own market's tokens and carries the whole user surface: supply, withdraw, borrow, repay, add collateral, close, liquidate and flash loans.
+
+This is the largest departure from upstream, and it buys **isolation**: a ledger bug reaches one market's tokens, not every market's, and a flash loan can only lend what that one pool holds. The trust model does not change.
+
+### Pool units are the supply token
+
+Each pool is also its own token. Supplying mints the pool's own units to the supplier, and withdrawing burns them. There is no separate share token and no external mint or burn opcode.
+
+Interest raises the pool's total supplied assets while the number of units stays the same, so each unit redeems for more over time. Holding the units *is* the claim: there is no supply-side registration, and units can be transferred or held by other contracts like any alkane.
+
+A new pool opens at 1,000,000 units per base unit of the loan token (Morpho Blue's virtual shares, which defend against the "inflation" attack on an empty pool). Pool names are `Tundra Pool <first 8 hex digits of the market id>`, with the symbol `TUN-P`.
+
+### Governance is one bearer token
+
+Governance is a single indivisible token: one unit of the factory's own id, `4:881050`, minted when the factory was deployed. Holding the UTXO that carries it *is* governance, and handing it over is spending it. The same token authorizes `SetFee` on every pool.
+
+What governance **can** do:
+
+- enable an interest rate model,
+- enable an LLTV,
+- set a market's fee, up to 25% of interest,
+- set the default fee for markets created later,
+- name the fee recipient.
+
+What governance **cannot** do: pause a market, seize or move a position, change a live market's oracle, interest model, LLTV or minimum borrow, upgrade a pool, or stop a liquidation. If the governance token were ever lost, every market would keep working exactly as before; only the enable-lists and fee settings would freeze.
+
+Today the enabled LLTVs are 35% and 40%, and the enabled IRM is the adaptive curve model at `4:674184`.
+
+## Markets and market ids
+
+A market is defined by six parameters, encoded as ten little-endian `u128` words:
+
+| words | parameter |
 | --- | --- |
-| **loan token / amount** | what the borrower receives (for example 1 DIESEL) |
-| **collateral token / amount** | what the borrower locks to back the loan (for example 0.1 frBTC) |
-| **APR** | annual rate, stored in basis points |
-| **duration** | loan term in blocks. The repayment deadline is `loan_start + duration` |
+| 1-2 | loan token (`block`, `tx`) |
+| 3-4 | collateral token |
+| 5-6 | oracle |
+| 7-8 | interest rate model |
+| 9 | LLTV, scaled by 1e18 |
+| 10 | minimum borrow, in loan token base units (0 disables it) |
 
-The **maker** is whoever publishes the offer, and the **taker** accepts it. Either side can be the maker:
+The **market id** is the SHA-256 of those 160 bytes (Morpho Blue uses keccak256; alkanes has only SHA-256). Two people who agree on the parameters agree on the market without coordinating, and changing any parameter produces a different market. That is why no parameter can be changed: a "changed" market is simply another market.
 
-- **Lend offer.** The maker is the **creditor** and brings the loan token. A taker borrows against it.
-- **Loan request.** The maker is the **debitor** and brings the collateral. A taker fills it by lending.
+The minimum borrow is a TUNDRA addition. Upstream has five fields. See [Minimum borrow](#minimum-borrow).
 
-Internally the contract only knows **creditor** (lender) and **debitor** (borrower). The maker/taker distinction is purely about who published the offer.
+### Discovery rule
 
-## Lifecycle at a glance
+Anyone can clone the pool template with made-up parameters, and a fake pool can answer every view however its creator likes. A pool is a real TUNDRA market only if both of these hold:
 
-```
- maker builds + signs offer                    taker accepts (one tx)
- ────────────────────────────────────────►  ─────────────────────────►  LOAN_ACTIVE
-   • prep tx, broadcast at create                • taker prep (token+fee)
-   • partial settlement PSBT                     • append taker input + sign
-   • POST to order book                          • broadcast taker prep
-                                                 • broadcast settlement (clone+init)
-
- LOAN_ACTIVE ──repay──► REPAID ──claims──► FULLY_CLOSED
-            └─past deadline─► DEFAULTED ──claim collateral──► DEFAULTED_CLAIMED
+```text
+pool.GetFactory() == 4:881050
+factory.GetPool(pool.GetMarketId()) == pool
 ```
 
-## The on-chain contract
+The SUBFROST app and the liquidation bot refuse any pool that fails this check.
 
-### Template and per-loan clone
+## Accounts and positions
 
-A single `lending-contract-psbt` **template** is deployed at a block-4 slot. On mainnet it is **`4:47876`**. Each loan is a **block-6 clone** of that template, produced inside the settlement transaction's first protostone. The clone becomes a child contract at `[2:seq]` and is `LOAN_ACTIVE` immediately. There is **no factory contract**: the host's block-6 clone mechanism creates each loan directly.
+An alkanes contract cannot pay an address. It returns tokens in its response, and the runtime routes them to the output the transaction's **pointer** names. TUNDRA builds its ownership model on that.
 
-### State machine
+- **Suppliers** hold pool units, so they need no account.
+- **Borrowers** own a **position**, keyed by an owner and a salt. An owner is either:
+  - a **script** (a Bitcoin output script, such as a taproot address). This is how a person borrows. The salt must be 0, so each script has one position per market.
+  - an **alkane** (a contract). The salt lets one contract keep many positions.
 
-```
-0 UNINITIALIZED
-2 LOAN_ACTIVE
-3 LOAN_REPAID
-4 LOAN_DEFAULTED
-5 REPAYMENT_CLAIMED
-7 COLLATERAL_CLAIMED
-8 DEFAULTED_CLAIMED
-9 FULLY_CLOSED
-```
+The position key is:
 
-The two claims in the happy path (`ClaimRepayment` by the creditor, `ClaimCollateral` by the debitor) are **independent and order-free** from `REPAID`. Each advances the state before paying, so a repeat reverts, and the loan reaches `FULLY_CLOSED` once both have run.
-
-### Opcodes
-
-| Op | Name | Caller | Effect |
-| --- | --- | --- | --- |
-| 0 | Initialize | (settlement) | create and arm the loan from the agreed terms |
-| 1 | RepayLoan | debitor (permissionless tokens-in) | send the loan token back, giving `REPAID` |
-| 2 | ClaimRepayment | creditor | pull principal plus interest |
-| 3 | ClaimCollateral | debitor | reclaim the collateral after repayment |
-| 4 | TriggerDefault | anyone, after the deadline | flip an expired `ACTIVE` loan to `DEFAULTED` |
-| 5 | ClaimDefaultedCollateral | creditor | seize the collateral after default |
-
-**Views:** `90 GetLoanDetails`, `91 GetRepaymentAmount`, `92 GetState`, `93 GetTimeRemaining`, `99 GetName`.
-
-### Authorization model
-
-A claim (op 2, 3 or 5) has no signature check. Instead the **calling protostone's `pointer` must reference a real transaction output** whose `scriptPubKey` equals the party's stored script, and the payout is routed to that same output.
-
-The creditor and debitor scripts are recorded at `Initialize` from the settlement's receive outputs. So to claim, a party simply puts their own address at the protostone's pointer output: only they can produce that script, and the payout lands there. A reconnected wallet works because its taproot address still matches.
-
-## The settlement transaction
-
-A single transaction does everything. Its **outputs** are fixed:
-
-```
- vout 0  OP_RETURN   ← the two protostones (Initialize + refund splitter)
- vout 1  3000 sats   ← protocol fee
- vout 2  dust        ← maker's receive output
- vout 3  dust        ← taker's receive output
+```text
+key = sha256(owner_encoding || salt as 16 bytes little-endian)
+owner_encoding = 0x01 || script length (1 byte) || script     (script owner)
+               = 0x00 || block (16 bytes LE) || tx (16 bytes LE)   (alkane owner)
 ```
 
-Which party is creditor and which is debitor maps onto outputs 2 and 3 by the maker's role:
+A script-owned position is authorized by **proving the payout lands on that script**: the pool reads its own transaction, finds its own protostone, and checks that the protostone's pointer is a real output whose script is the owner's. Three rules make that safe:
 
-- maker is **creditor**, so `creditorOutput = 2` (maker) and `debitorOutput = 3` (taker)
-- maker is **debitor**, so `creditorOutput = 3` (taker) and `debitorOutput = 2` (maker)
+- **Top-level calls only.** A script owner's authorization only counts in a top-level protostone, because routing to the pointer only happens there. A contract cannot act for a script owner. A contract that wants to manage a position must own it as an alkane owner.
+- **No edicts on an authorized message.** The runtime applies a protostone's edicts after it routes the response, so an edict could move a payout away from the owner after the check passed. The pool refuses any authorized message that carries an edict. In practice, tokens are moved into the call by an earlier, edict-only protostone.
+- **The pointer must be a real output**, not a later protostone.
 
-### The two protostones
+What each operation needs:
 
-- **p0, the Initialize message.** Target `{6, templateTx}` (clone the template), opcode `0`, with the terms as calldata. Its `pointer` is the **debitor output**, so the borrowed loan token routes to the borrower. Its `refundPointer` is **p1's shadow vout**, so if anything reverts the inputs flow into the splitter instead of being lost.
-- **p1, the refund splitter (edicts only).** On the revert path it returns the **loan token to the creditor** and the **collateral to the debitor** (amount `0` meaning "all"), making both parties whole if the clone and init fails.
+| operation | effect on the owner | authorization |
+| --- | --- | --- |
+| supply, add collateral, repay | value in, health improves | none |
+| withdraw | burns pool units the caller sends | the units themselves |
+| open or add to a borrow | debt up | the loan must be paid to the owner (pointer) |
+| close (debt at zero) | collateral returned | the collateral must be paid to the owner (pointer) |
+| liquidate | permissionless, as upstream | none |
+| flash loan | atomic, creates no position | none |
 
-`Initialize` calldata argument order:
+**Adding to a borrow.** A second borrow by the same owner merges into the existing position, and is admitted only if:
 
-```
-collateral_token(block,tx) · collateral_amount · loan_token(block,tx) · loan_amount
-  · duration_blocks · desired_apr(bp) · creditor_output · debitor_output
-```
+1. it does not raise the position's ratio of debt to collateral. With existing debt `D`, collateral `C`, and an addition of `d` debt and `c` collateral, `d × C <= D × c`. This needs no price, so it holds at any price;
+2. the merged position is healthy at the oracle price.
 
-The Initialize message's `pointer` **must equal `debitor_output`**. This is how the contract knows which output is the borrower, and therefore the loan recipient.
+Together these make borrowing against someone else's position pointless: the loan goes to the owner, and the owner's ratio cannot get worse.
 
-### The SIGHASH scheme, why an escrow works
+**No partial collateral withdrawal.** Collateral leaves a position only through `ClosePosition` (all of it, debt must be zero) or liquidation. A borrower who wants less collateral repays, closes and reopens.
 
-This is the heart of the design. The maker signs **before the taker even exists**, yet the taker can complete the transaction without invalidating the maker's signatures:
+## Interest
 
-- **Maker inputs (0, 1, 2) use `SIGHASH_SINGLE | ANYONECANPAY` (`0x83`).** `SINGLE` makes each maker input commit to **only its own corresponding output**, so the maker pre-commits outputs 0, 1 and 2 (the OP_RETURN, the protocol fee, and their own receive). `ANYONECANPAY` makes each input commit to **only itself** and not the other inputs, so the taker can freely append input 3 later.
-- **The taker input (3) uses `SIGHASH_ALL` (`0x01`).** Signed last, it commits the **entire assembled transaction**, locking it in place.
+Interest accrues per **block**, because a contract on Bitcoin can read the block height but not a clock. Every rate is per block, against 52,560 blocks a year. Bitcoin blocks usually come slightly faster than every ten minutes, so borrowers pay a little over the nominal annual rate, and suppliers receive the same small excess.
 
-The result: the maker publishes a partial transaction committing exactly their side, any taker can later add their input and output and finalize, and the maker's commitment still verifies.
+### The adaptive curve IRM
 
-### Why the protocol-fee output exists
+`4:674184` is Morpho Blue's AdaptiveCurveIRM, with the same constants:
 
-The maker's partial transaction has **outputs worth more than its inputs**: its three dust inputs come to about 1,638 sats, but it commits the 3,000 sat protocol fee plus dust outputs. That negative balance makes the partial transaction **impossible to broadcast on its own**. It stays inert until the taker adds an input that funds the deficit and the miner fee.
+| constant | value |
+| --- | --- |
+| target utilization `u*` | 90% |
+| curve steepness `k` | 4 |
+| initial rate at target | 4% a year |
+| rate at target bounds | 0.1% to 200% a year |
+| adjustment speed | 50 a year |
 
-This is deliberate. It prevents a published offer's PSBT from being broadcast early or out of context, and it routes a small protocol fee to the treasury on every settlement.
+With utilization `u`, the normalized error is:
 
-## PSBT lifecycle in detail
-
-### 1. Exact-amount UTXOs (the prep transaction)
-
-The contract requires the **incoming alkanes to equal the agreed amounts exactly**, and there is no edict-shifter in the settlement OP_RETURN to peel off excess. So before signing, each party splits their token UTXO into exact-amount pieces with a small **prep transaction**:
-
-```
- maker prep → v0 token-only dust (EXACT loan/collateral) · v1 dust · v2 dust · v3 change · v4 OP_RETURN
-              (v0/v1/v2 become the maker's three SIGHASH_SINGLE settlement inputs)
- taker prep → v0 token + btc (exact token + fee budget) · v1 change · v2 OP_RETURN
-              (v0 becomes the taker's single settlement input)
-```
-
-The prep's leading edict peels exactly the needed amount to a dedicated output and routes the leftover (excess token plus BTC) to change.
-
-### 2. Maker side, building the offer
-
-When a maker publishes an offer, the client:
-
-1. Builds and signs the **prep**, and **broadcasts it right away**, immediately after the settlement-signature gate. Both signatures are collected under a single wallet approval, and the prep goes out only once that gate has passed, so a refused signature leaves nothing on chain.
-2. Builds the **partial settlement PSBT** (three maker inputs at `0x83`, the three committed outputs, the OP_RETURN) and signs the maker's inputs.
-3. Submits the signed prep hex, the partial PSBT and the terms to the order book. The stored hex is no longer what puts the prep on chain, it is the taker's idempotent re-broadcast fallback for mempool eviction.
-
-The maker can then go offline. The prep spends the maker's UTXOs into the maker's own outputs, so **the funds stay in the maker's wallet**, but the prep itself is a real transaction and the maker pays its miner fee at post time whether or not the offer is ever taken.
-
-:::info[Offers created before 2026-07-12]
-The prep used to be **deferred**: signed at post time, held off chain, and broadcast by the taker at settlement. Offers from that era still sit in the order book, which is why the taker path keeps the re-broadcast fallback below.
-:::
-
-### 3. Taker side, accepting
-
-When a taker accepts:
-
-1. They build and sign their own **prep** (their token plus a BTC fee budget) and broadcast it.
-2. They **append** their input (input 3, `SIGHASH_ALL`) and receive output (vout 3) to the maker's partial PSBT, then sign input 3. The maker's `0x83` signatures survive untouched.
-3. They broadcast the **settlement**, a child of their own just-broadcast prep. The maker's prep has been on chain since the offer was posted, so it is a settled parent rather than a package member.
-
-Before broadcasting, the taker first probes whether the maker's prep is visible on chain. It normally is, and the step is skipped. Only if it has been evicted from the mempool, or the offer predates broadcast-at-create, does the taker re-broadcast the stored hex.
-
-### 4. Dynamic fee, carrying the taker's prep
-
-The settlement spends **one unconfirmed parent**, the taker's own prep, so the taker sizes the settlement's fee to carry that pair at the chosen fee rate (Child Pays For Parent). The fee is:
-
-```
-max( ceil(feeRate × packageVsize) − prepsAlreadyPaid , ceil(feeRate × settlementVsize) )
+```text
+e = (u − u*) / u*          if u <= u*
+e = (u − u*) / (1 − u*)    if u >  u*
 ```
 
-`packageVsize` covers the taker prep plus the settlement, and the maker prep enters it only on a legacy deferred offer, where it becomes a second unconfirmed parent and the package widens to match. The floor on the right keeps the child paying its own way when the deficit is already covered.
+The borrow rate is a multiple of the current rate at target `r_t`:
 
-## Loan lifecycle operations
-
-After settlement the loan is `ACTIVE`. The portfolio surfaces the right action per party and state.
-
-### Repay and reclaim (borrower), one transaction
-
-The borrower's "Repay & reclaim" combines **two** operations in a single transaction by appending a second protostone:
-
-```
- p0 (shifter)  route exactly the repayment (principal+interest) into p1
- p1  [child, 1] RepayLoan       ACTIVE → REPAID
- p2  [child, 3] ClaimCollateral REPAID → COLLATERAL_CLAIMED   (collateral → borrower's output)
+```text
+r = r_t × (1 + (1 − 1/k) × e)    if e < 0     (r_t / 4 at u = 0)
+r = r_t × (1 + (k − 1) × e)      if e >= 0    (4 × r_t at u = 1)
 ```
 
-Protostones execute **in order within the transaction**, so `ClaimCollateral` sees the just-`REPAID` state and releases the collateral. One click takes the loan from `ACTIVE` to `REPAID` to `COLLATERAL_CLAIMED`.
+Between accruals the rate at target adapts exponentially:
 
-### Default and claim (lender), one transaction
-
-Symmetrically, once the deadline passes, the lender's "Default & claim" combines:
-
-```
- p0  [child, 4] TriggerDefault           ACTIVE → DEFAULTED
- p1  [child, 5] ClaimDefaultedCollateral DEFAULTED → DEFAULTED_CLAIMED  (collateral → lender's output)
+```text
+r_t(new) = r_t × exp(speed × e × elapsed blocks / 52,560)
 ```
 
-### Claim repayment (lender)
+clamped to the bounds. At `e = ±1` that doubles or halves `r_t` roughly every five days. The rate charged over an interval is an average along that path, so one long gap between accruals costs the same as many short ones. The IRM keeps one rate at target per calling pool.
 
-After the borrower repays, the lender runs `ClaimRepayment` to pull the principal plus interest. Once both the lender's repayment claim and the borrower's collateral reclaim have run, the loan is `FULLY_CLOSED`.
+### Accrual and fees
 
-### Intermediary recovery
+Supply, withdraw, borrow, repay and liquidate accrue interest first. For `n` blocks at per-block rate `r`, interest is `total borrowed × (e^(r·n) − 1)`, computed with Morpho Blue's third-order Taylor expansion. The interest is added to both total borrowed and total supplied.
 
-If a combined transaction only half-lands (one protostone succeeds, the other reverts), the loan sits in the intermediate state and the UI offers the remaining step:
+The **fee** takes a share of each accrual. It is minted as new pool units for the fee recipient, valued exactly at the fee amount, so it does not dilute itself. The recipient collects them with `ClaimFee`. Both live markets started at the factory's 10% default; the maximum is 25%.
 
-- repay and reclaim where the reclaim reverted leaves the loan at `REPAID`, and the borrower still sees **Claim Collateral**.
-- default and claim where the claim reverted leaves the loan at `DEFAULTED`, and the lender still sees **Claim Collateral**.
-
-The available actions are derived from the **live on-chain state**, so the finish step is always offered.
-
-## Interest math
-
-Interest is fixed at creation, not accrued during the term:
-
-```
-interest   = floor( loanRaw × aprBasisPoints × durationBlocks / (APR_PRECISION × BLOCKS_PER_YEAR) )
-repayment  = principal + interest
-APR_PRECISION   = 10,000       (basis-point denominator)
-BLOCKS_PER_YEAR = 52,560       (144 blocks/day × 365)
+```text
+supplier rate = borrow rate × utilization × (1 − fee)
 ```
 
-Example, 1 DIESEL at 12.5% APR for 1,008 blocks:
+## Health and liquidation
 
+### Health
+
+Prices are in the oracle's scale: **loan token base units per collateral base unit, times 1e27**.
+
+```text
+max borrow = collateral × price / 1e27 × LLTV
+healthy    ⇔ debt <= max borrow
 ```
-100,000,000 × 1250 × 1008 / (10,000 × 52,560) = 239,726
+
+Debt is computed from the position's borrow shares, rounded up. A position with no debt is always healthy.
+
+### Liquidation
+
+Any unhealthy position can be liquidated by anyone. The liquidator names either how much collateral to seize or how many borrow shares to repay, and the other is computed with the **liquidation incentive factor**:
+
+```text
+LIF = min(1.15, 1 / (1 − 0.5 × (1 − LLTV)))
+seized collateral value = repaid debt × LIF
 ```
 
-giving a repayment of `1.00239726 DIESEL`.
+Upstream uses a cursor of 0.3 in that formula. TUNDRA uses **0.5**, because a liquidator on Bitcoin cannot react within a block, pays a real fee per attempt and can lose the race for inclusion, so the bonus has to cover a fixed cost rather than a competitive one. The 1.15 cap is upstream's.
 
-Because it is deterministic from the terms, the exact repayment is known at offer time and computable in any later state. The on-chain `GetRepaymentAmount` view only returns it while the loan is `ACTIVE`.
+| LLTV | LIF | liquidator bonus |
+| ---: | ---: | ---: |
+| 40% | 1.15 (capped) | 15.00% |
+| 77% | 1.130 | 12.99% |
+| 86% | 1.075 | 7.53% |
 
-The division floors, which has a consequence worth knowing: if the terms are small enough that interest rounds to **zero**, the contract **reverts the create**. Clients mirror that guard so the offer fails in the form rather than on chain.
+For both live markets (LLTV 40%) the bonus is a flat 15%.
 
-## Collateral policy
+There is **no close factor**: a position can be liquidated in full in one call. If a liquidation takes the last of a position's collateral while debt remains, that debt is **bad debt** and is written off against the suppliers in the same call by reducing total supplied assets. There is no insurance fund.
 
-The contract itself enforces the collateral **that was agreed**, and nothing more. It has no notion of price, no margin call, and no liquidation path. An active loan can only end by repayment or by claim after default.
+**The cushion.** A position at the limit stops being fully clearable when the price falls below `LLTV × LIF` of the price at which it became liquidatable. The safe drop from that point is `1 − LLTV × LIF`: 54% at LLTV 40%.
 
-The **loan-to-value ceiling** described in the [user guide](../using-subfrost/lending) is an **application-layer policy**, not a contract rule. It is applied when an offer is created and while it sits in the book, using USD prices resolved off chain. It never touches a settled loan. Two consequences follow:
+**Callbacks.** `Liquidate` takes an optional `callee`. With one set, the pool settles its own state first, sends the seized collateral to the callee, and takes the repayment out of what the callee returns; anything else the callee returns goes to the liquidator. This lets a liquidator with no loan tokens sell the collateral and repay in the same transaction. `4:999999` is such a callee: it sells through the Oyl AMM factory `4:65522` and reverts the whole liquidation if the sale cannot cover the debt. See [Running a liquidator](../developer-guide/tundra-lending#running-a-liquidator).
 
-- A loan that was within its LTV ceiling at creation stays valid no matter how far prices move afterwards.
-- An offer that nobody has taken can be dropped from the book if its collateral falls below what is owed on it, because it is not yet a loan.
+### Minimum borrow
 
-## Off-chain order book
+A position too small to be worth liquidating becomes bad debt in a crash. TUNDRA adds a sixth market parameter, the minimum borrow, enforced on chain:
 
-Offers live in a database with **complete physical isolation per network**: a separate offer database per network, selected at request time. There is no shared offers table, so a test loan can never appear on mainnet. Identity and auth data live on a shared default database, since those are global rather than per-network.
+- **at open and at add**, against the position's total debt;
+- **on a partial repay**, which is capped so that exactly the minimum remains (the excess is refunded) unless the repay clears the whole debt;
+- **on a partial liquidation**, which may not leave a remainder below the minimum. A full liquidation, or one that takes all the collateral, is always allowed.
 
-Each open offer holds only the **off-chain matching data**: the terms, the maker's role and address, the signed **partial PSBT**, the signed **prep transaction hex** kept as a re-broadcast fallback, and a status (`open`, then `taken` or `cancelled`). Once a loan settles, **nothing about it is read from the database**. The live loan lives entirely on chain.
+The live minimums (3,000 frUSD and 0.035 frBTC) were sized so that the 15% bonus covers three liquidation attempts at a crash-level fee of about 450 vB at 300 sat/vB.
 
-### Submission is verified against the signature
+### Choosing the LLTV
 
-A submitted offer is not trusted. The maker's `SIGHASH_SINGLE|ANYONECANPAY` signatures must be valid, **and** the PSBT's committed outputs (the OP_RETURN terms and edicts, the protocol fee, the maker payout) must byte-match what the client builds from the declared terms. Stored metadata therefore cannot diverge from what the maker actually signed. This check is offline and applies on every network.
+Before the first market was listed, 347 days of hourly DIESEL / frBTC prices (8,322 candles) was used to count how often each candidate LLTV's cushion would have been broken within one to eight hours. At LLTV 40% there were no breaches within two hours, and a replay of the worst crash in the sample (a 57.5% fall) liquidated cleanly. LLTVs of 60% and above broke their cushion repeatedly in the same sample. Governance enabled 35% and 40% only.
 
-### Ownership of edits and deletes
+## The oracle
 
-Editing an offer is a full **re-sign**: the amounts are committed in the settlement's OP_RETURN, so changing them rebuilds and re-signs the whole PSBT. On an edit, the old offer is cancelled atomically alongside the new submission, authorized by the new offer's verified maker signatures, so an edit needs no separate cancel proof.
+TUNDRA follows Morpho Blue in having one oracle function per market: `price()`, opcode 2, returning loan units per collateral unit at 1e27. Each market names its own oracle **adapter**, and both live adapters read **TUNDRACLE** (`4:9010`):
 
-Cancelling or deleting is gated server-side: the request must carry the connected wallet's address, and it must equal the offer's maker address.
+| adapter | reads | price |
+| --- | --- | --- |
+| `4:727967` | TUNDRACLE market 4 | DIESEL in US dollars, used as frUSD per DIESEL |
+| `4:727968` | TUNDRACLE market 5 | DIESEL / frBTC, a ratio of two feeds |
 
-### Dead-offer pruning
+TUNDRACLE reports at 1e8, so each adapter multiplies by 1e19 to reach 1e27. The adapter settings are fixed at deployment, because the adapter's id is part of the market id.
 
-An offer is only valid while the three settlement outputs of its prep, `prepTxid:0..2`, are unspent. Those are the maker's `SIGHASH_SINGLE` inputs, so spending one elsewhere invalidates the signed partial and the offer can never settle. The wallet therefore treats them as locked for as long as the offer is open, while the prep's change outputs go back to the normal spendable set. On a legacy deferred offer the same reasoning applies one step earlier, to the prep's own inputs, since spending those double-spends a prep that has not been broadcast yet. The list endpoint prunes offers that fail this check: on networks the server can reach it **deletes** them, and where the chain is only reachable in the browser the client **hides** them. If the UTXO check is unavailable it does **not** prune, surfacing a loading state rather than risking the deletion of a live offer.
+### Where the prices come from
 
-## Loan portfolio
+TUNDRACLE subscribes to **DOOMACLE** (`4:9000`), the SUBFROST oracle. Prices are written to DOOMACLE by the DOOMACLE signing group, a **6-of-9 FROST** threshold group whose address is [`bc1pp9xj9ww24x5wenae96dpj3jtxnvrwehn4gqtam7xfc0dfwcmn2rqnms0du`](https://explorer.subfrost.io/address/bc1pp9xj9ww24x5wenae96dpj3jtxnvrwehn4gqtam7xfc0dfwcmn2rqnms0du). Six of the nine signers must agree on the exact transaction before a price is written.
 
-Active and historical loans are read **from the chain via the indexer**, not from the database:
+The prices are read from Bitcoin itself, from on-chain AMM pools, so every signer computes the same number from the same chain state:
 
-1. `get_factory_children` on the lending template enumerates every loan clone.
-2. For each clone, `get_keys(/creditor_script, /debitor_script)` is matched against the connected wallet's receive `scriptPubKey`, which gives the wallet's role.
-3. Live terms and state come from the contract views (`GetLoanDetails`, `GetRepaymentAmount`, `GetTimeRemaining`).
+- **BTC** from the frBTC / frUSD pool (`4:1778`),
+- **DIESEL** from the Oyl (v1) DIESEL / frBTC pool (`2:77087`), multiplied by BTC,
+- **frBTC** equal to BTC, by the custody peg,
+- **frUSD** fixed at $1.
 
-The UI shows an **effective state**. An `ACTIVE` loan past its deadline is displayed as **Defaulted** even before anyone calls `TriggerDefault`, and the borrower's repay action is withdrawn. The on-chain state only flips to `DEFAULTED` once someone triggers it. Time remaining is computed as `deadline − current_tip_height`.
+Each price is the **median of 12 samples taken 12 blocks apart**, a window of 144 blocks (about one day). A median ignores a single manipulated sample, so moving a pool for one block does not move the price. The cost is lag: a real move reaches the oracle gradually.
 
-## Wallets and signing
+### The freshness gate
 
-The hand-built flows (offer creation, take, BTC send) all funnel through one signing entrypoint, so the protocol is wallet-agnostic at the app layer: build PSBT, sign, finalize, broadcast.
+Each TUNDRACLE feed is stale when it has not been updated for more than **144 blocks**. A ratio market (like DIESEL / frBTC) is fresh only when both of its feeds are fresh.
 
-- **Keystore, in app.** BIP86 key-path signing with the BIP-341 tweak. P2WPKH (segwit) fee inputs are signed with the BIP84 key.
-- **Browser wallets.** The same PSBT is signed through the wallet's adapter, after patching the taproot internal key so the wallet accepts it.
-- **Finalization is wallet-agnostic.** Only not-yet-finalized inputs are finalized, so a self-finalizing wallet's pre-finalized maker inputs do not break the taker's finalize.
+TUNDRACLE keeps a stale price rather than zeroing it, because a zero price would make every position liquidatable at once. The TUNDRA adapter therefore **reverts** when the price is not fresh. The effect on a pool:
 
-The alkanes (loan and collateral) always live at the **taproot** address. The BTC prep fee is sourced from the **taproot address first, then the segwit address**, where dual-address wallets keep clean BTC.
+| operation | needs a price | with a stale price |
+| --- | --- | --- |
+| open or add to a borrow | yes | refused |
+| liquidate | yes | refused |
+| supply, withdraw | no | works |
+| repay, add collateral, close | no | works |
 
-## Network configuration
+So a market with a stale feed freezes new risk but can always be wound down.
 
-Lending is enabled on a network only when its lending template id is configured, meaning the deployed template's `[4, tx]` slot. Today that is **mainnet**, at `4:47876`, plus the local development network.
+## Fees
 
-Bringing lending to a new network requires three things: deploying the template on that chain and setting its slot in config, a per-network order book database, and an indexer that serves `get_factory_children`.
+| fee | value | who sets it |
+| --- | --- | --- |
+| Protocol fee on interest | 10% on both markets | governance, up to 25% per market |
+| Default fee for new markets | 10% | governance |
+| Supply, withdraw, borrow, repay | none beyond the Bitcoin network fee | |
+| Flash loans | free | |
 
-## Security properties
+The fee recipient is named on the factory (`GetFeeRecipient`, opcode 107) and is listed in the [contract reference](../reference/tundra-contracts).
 
-- **Atomic settlement.** The loan, the loan delivery, and the collateral lock all happen in one transaction. If the clone and init reverts, the refund splitter returns both legs to their owners.
-- **No early broadcast.** The maker's partial PSBT cannot be broadcast until a taker funds it, because the protocol-fee output makes its outputs exceed its inputs.
-- **Tamper-evident escrow.** The maker's `SIGHASH_SINGLE|ANYONECANPAY` signatures commit exactly their side, and the taker's `SIGHASH_ALL` locks the rest. Neither can alter the other's committed portion.
-- **Verified submissions.** An offer's stored terms must byte-match the outputs the maker signed, so the book cannot advertise terms the maker did not commit to.
-- **No custodian, no admin keys.** Authorization is "commit your own script". Collateral and repayments are only ever released to the party whose stored script matches the claim's output.
-- **Per-network isolation.** Offer data is physically separated per network, so test and production loans can never mix.
+## Compared with Morpho Blue
+
+| | Morpho Blue | TUNDRA |
+| --- | --- | --- |
+| Layout | one singleton contract | a factory and one pool per market |
+| Supply position | shares in a ledger | the pool's own token (pool units) |
+| Accounts | Ethereum addresses | a Bitcoin script (authorized by where the payout lands) or an alkane (authorized by caller) |
+| Market parameters | 5 | 6: adds a minimum borrow |
+| Market id | keccak256 | SHA-256 |
+| Time | seconds | blocks (52,560 a year) |
+| Oracle scale | 1e36 | 1e27 (1e36 does not fit in a 128-bit word) |
+| Liquidation cursor | 0.3 | 0.5 |
+| Borrowing into a position | owner or approved operator | anyone, but it must not raise the debt ratio and the loan goes to the owner |
+| Partial collateral withdrawal | yes | no; close and reopen |
+| Governance | an owner address | a bearer token |
+| New market fee | 0 until set | starts at the default fee |
+| Unchanged | | 25% max fee, 1.15 max incentive, virtual shares, rounding directions, the adaptive IRM and its constants, immediate bad debt, permissionless creation, frozen parameters |
+
+Upstream's MetaMorpho vault layer is not part of TUNDRA.
 
 ## Next steps
 
-- [Lending](../using-subfrost/lending): the user guide for the same feature.
-- [Alkanes Metaprotocol](./alkanes): protostones, cellpacks, and the contract model this builds on.
-- [What is SUBFROST](../start-here/what-is-subfrost): the big picture.
+- [Lending (TUNDRA)](../using-subfrost/lending): the user guide.
+- [TUNDRA developer guide](../developer-guide/tundra-lending): reads, transactions and liquidation.
+- [TUNDRA contract reference](../reference/tundra-contracts).
+- [The Oracle](./the-oracle).

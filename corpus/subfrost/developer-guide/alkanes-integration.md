@@ -118,8 +118,8 @@ alkanes-cli alkanes execute <PROTOSTONES> \
 For advanced users building custom Alkanes transactions. Protostone specs are positional arguments, not a flag.
 
 **Input format:**
-- `B:amount` — Bitcoin amount in sats
-- `BLOCK:TX:amount` — Specific token amount
+- `B:amount`: Bitcoin amount in sats
+- `BLOCK:TX:amount`: specific token amount
 
 ### Inspect Contracts
 
@@ -221,5 +221,5 @@ For issues and contributions: [kungfuflex/alkanes-rs](https://github.com/kungfuf
 
 ## See Also
 
-- [frBTC on Alkanes](./wrapping-frBTC) — Wrapping and unwrapping frBTC
-- [Alkanes Metaprotocol](../key-components/alkanes) — Protocol overview
+- [frBTC on Alkanes](./wrapping-frBTC): wrapping and unwrapping frBTC
+- [Alkanes Metaprotocol](../key-components/alkanes): protocol overview

@@ -72,5 +72,5 @@ To unwrap, a user spends the UTXO containing `frBTC`. The Runestone in this tran
 
 ## See Also
 
-- [Alkanes Integration](../developer-guide/alkanes-integration) — CLI commands for Alkanes
-- [frBTC - Alkanes](../developer-guide/wrapping-frBTC) — Wrapping and unwrapping frBTC
+- [Alkanes Integration](../developer-guide/alkanes-integration): CLI commands for Alkanes
+- [frBTC - Alkanes](../developer-guide/wrapping-frBTC): wrapping and unwrapping frBTC

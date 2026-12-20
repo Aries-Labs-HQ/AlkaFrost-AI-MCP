@@ -19,7 +19,6 @@ https://mainnet.subfrost.io/v4/opi
 Also available on other networks:
 
 - Signet: `https://signet.subfrost.io/v4/opi`
-- Regtest: `https://regtest.subfrost.io/v4/opi`
 
 With API key: `https://mainnet.subfrost.io/v4/{api_key}/opi`
 

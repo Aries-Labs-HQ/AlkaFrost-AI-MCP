@@ -32,7 +32,7 @@ curl -sIL https://cdn.subfrost.io/snapshots/latest.tar.gz \
 
 The CDN redirects to a public GCS bucket; the tarball is served with
 HTTP/2, range-request support, and no auth. **It is large.** Measured
-on 2026-10-01, `content-length` was 377,371,555,210 bytes — 377 GB
+on 2026-10-01, `content-length` was 377,371,555,210 bytes: 377 GB
 (352 GiB) compressed. Plan the transfer from your own `HEAD`, not from
 that number.
 
@@ -87,7 +87,7 @@ the snapshot's tip, and resumes forward from that height + 1.
 
 The default `curl | tar` pipeline above is already streamed:
 nothing is written to disk except the final RocksDB files. So you need
-room for the expanded database, not for the tarball as well — but the
+room for the expanded database, not for the tarball as well. But the
 expanded database is larger than the download. At the size measured
 above, budget well over 400 GB of free space on the target filesystem
 and check it before you start, because a pipeline that fills the disk
@@ -140,8 +140,8 @@ last checked (2026-10-01) `latest.tar.gz` carried
 `Last-Modified: Tue, 02 Jun 2026 02:58:15 GMT`, four months behind the
 tip.
 
-That is still a working bootstrap — `rockshrew-mono` resumes from
-`__INTERNAL/height` and indexes forward on its own — but the catch-up
+That is still a working bootstrap: `rockshrew-mono` resumes from
+`__INTERNAL/height` and indexes forward on its own. But the catch-up
 is proportional to the gap, so a four-month-old snapshot means roughly
 seventeen thousand blocks to index before you are at the tip, not the
 few minutes a same-day snapshot would cost. Size that before you

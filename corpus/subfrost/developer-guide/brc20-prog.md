@@ -135,7 +135,7 @@ alkanes-cli brc20-prog transact \
 
 ## FR-BTC: The Reference Implementation
 
-FR-BTC is the flagship BRC2.0 application—a trustless BTC wrapper that mints FR-BTC tokens:
+FR-BTC is the flagship BRC2.0 application: a trustless BTC wrapper that mints FR-BTC tokens:
 
 ### Key Functions
 
@@ -268,5 +268,5 @@ The reference implementation lives in `alkanes-rs`:
 
 ## See Also
 
-- [FR-BTC - BRC2.0](./frBTC-brc20) — Building scripts with FR-BTC
-- [BRC2.0 Protocol](../key-components/brc20-prog) — Protocol technical details
+- [FR-BTC - BRC2.0](./frBTC-brc20): building scripts with FR-BTC
+- [BRC2.0 Protocol](../key-components/brc20-prog): protocol technical details

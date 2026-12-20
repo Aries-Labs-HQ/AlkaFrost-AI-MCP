@@ -33,7 +33,7 @@ hosted dependency.
 <table>
   <tr>
     <td width="33%" valign="top"><b>20 tools</b><br>Docs, live chain data, contract scaffolds and a local learning log.</td>
-    <td width="33%" valign="top"><b>119-doc corpus</b><br>Built from the official, public SUBFROST docs and alkanes-rs. Every file cites its source.</td>
+    <td width="33%" valign="top"><b>156-doc corpus</b><br>Built from the official, public SUBFROST docs and alkanes-rs. Every file cites its source.</td>
     <td width="33%" valign="top"><b>Read-only by design</b><br>It never signs, never broadcasts and never touches your keys.</td>
   </tr>
 </table>

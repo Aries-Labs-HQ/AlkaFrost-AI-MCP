@@ -1,186 +1,218 @@
 ---
-title: Lending
+title: Lending (TUNDRA)
 source: subfrost
 source_url: https://docs.subfrost.io/using-subfrost/lending
 ---
 
-# Lending
+# Lending (TUNDRA)
 
-> Lend your tokens to earn interest, or borrow against collateral, settled peer-to-peer on Bitcoin L1.
+> Supply frUSD or frBTC to earn interest, or borrow them against DIESEL, with TUNDRA, the pooled lending protocol on Bitcoin L1. Loan-to-value, health, liquidation, the minimum borrow, interest, risks and FAQ.
 
-Lending lets you **lend out your tokens to earn interest** or **borrow tokens against collateral**, directly on Bitcoin L1. It is peer-to-peer: you set your own terms and match with another user. There are no pools, no middlemen, and your funds stay in your wallet until a match happens.
+**TUNDRA** is SUBFROST's lending protocol. You can **supply** a token to a market and earn the interest borrowers pay, or **borrow** that token by putting up collateral. Everything runs in alkanes contracts on Bitcoin L1. There is no custodian and no account to open: the tokens you supply sit in the market's own contract, and your borrow position belongs to your Bitcoin address.
 
-## Lending at a glance
+TUNDRA is a fork of [Morpho Blue](https://github.com/morpho-org/morpho-blue), ported to alkanes. Each market is isolated, its rules are fixed when it is created, and nobody can change them afterwards, SUBFROST included.
 
-| Property | Value |
+:::warning[Not launched in the SUBFROST app yet]
+Lending is not launched in the SUBFROST app yet. TUNDRA's contracts are deployed on Bitcoin mainnet with two markets, both taking DIESEL as collateral, but they have no published third-party audit (see [Risks](#risks)), and **using them directly is not supported**. This page explains how TUNDRA works.
+:::
+
+:::note[Looking for the old peer-to-peer loans?]
+The fixed-term, peer-to-peer loan market that used to be documented on this page has been retired. Its pages are kept under [Legacy](../legacy/p2p-lending).
+:::
+
+## TUNDRA at a glance
+
+| | |
 | --- | --- |
-| Model | Peer to peer, fixed rate, fixed term |
-| Settlement | A single Bitcoin transaction |
-| Posting an offer | Instant, a small network fee, not settled on chain |
-| Who pays to settle | The taker (the person who accepts an offer) |
-| Protocol fee | 3,000 sats per loan, paid at settlement |
-| Interest | Fixed at creation, computed from APR and duration |
-| Term | Measured in blocks |
-| Liquidation | None. No margin calls on an active loan |
-| Custody | None. There is no custodian and no admin key |
+| Model | Pooled lending. One isolated pool per market |
+| Markets live | DIESEL → frUSD and DIESEL → frBTC |
+| Collateral | DIESEL (`2:0`) |
+| Loan-to-value limit (LLTV) | 40% on both markets |
+| Minimum borrow | 3,000 frUSD, or 0.035 frBTC |
+| Interest | Variable, set by how much of the pool is borrowed, charged every block |
+| Term | None. A loan stays open until you repay it |
+| Liquidation | Permissionless, at a 15% bonus to the liquidator on these markets |
+| Protocol fee | 10% of the interest borrowers pay |
+| Price source | The TUNDRACLE oracle (`4:9010`), a one-day median of on-chain prices |
+| Admin keys | None that can pause a market, move funds or change a market's rules |
 
 ## How it works
 
-Lending has two sides, and you can be either one:
+A **market** is a pair of tokens with a fixed set of rules: which token is lent, which token is collateral, which oracle prices them, which interest model applies, the loan-to-value limit, and the minimum borrow. Each market has its own contract, called a **pool**, which holds only that market's tokens.
 
-- **Lenders** post a **loan offer**: "I will lend X token at this rate, if you put up Y collateral."
-- **Borrowers** post a **loan request**: "I want to borrow X token and I will put up Y collateral."
+There are two sides:
 
-Whoever publishes the offer is the **maker**. Whoever accepts it is the **taker**. When someone takes the other side of your offer, the loan is created on chain in one transaction and becomes active immediately.
+- **Suppliers** deposit the loan token (frUSD or frBTC) into the pool and earn interest.
+- **Borrowers** deposit collateral (DIESEL) and take the loan token out, paying interest until they repay.
 
-### Posting an offer is instant
+Borrowers' interest goes to the suppliers, minus the 10% protocol fee. Because each market is its own contract, a problem in one market cannot reach the tokens in another.
 
-When you post an offer, your wallet **signs it, but the loan itself is not settled on the Bitcoin network**. So:
+### The two markets
 
-- You pay a **small network fee** to post, and nothing more.
-- **Posting does not tie up the rest of your balance.** The small transaction you broadcast at post time sets aside exactly the loan or collateral amount and hands the remainder back to you as normal change. Even if all your tokens sat on a single UTXO, the leftover is immediately spendable.
-- **No waiting for a block** before your offer is usable. It shows up in the order book instantly.
-- **Your funds stay in your wallet.** A posted offer is a pre-signed instruction that, by design, **cannot be broadcast on its own**. It only becomes a real transaction once a taker accepts and adds their side.
+| Market | You supply / borrow | Collateral | LLTV | Minimum borrow | Pool |
+| --- | --- | --- | --- | --- | --- |
+| DIESEL / frUSD | frUSD (`4:1776`) | DIESEL (`2:0`) | 40% | 3,000 frUSD | [`2:98445`](https://explorer.subfrost.io/alkane/2:98445) |
+| DIESEL / frBTC | frBTC (`32:0`) | DIESEL (`2:0`) | 40% | 0.035 frBTC | [`2:98619`](https://explorer.subfrost.io/alkane/2:98619) |
 
-This means **only the taker pays to settle**. As a maker, what you pay is the small network fee on the offer itself.
+Every contract id, with explorer links, is in the [TUNDRA contract reference](../reference/tundra-contracts).
 
-### Matching settles the loan on chain
+## Supplying and earning
 
-When a taker accepts your offer, a single Bitcoin transaction is broadcast that:
+To supply, you send the loan token to the market's pool. In return you receive the pool's own token, called **pool units** (symbol `TUN-P`). Pool units are your claim on the pool. As borrowers pay interest, each pool unit becomes redeemable for more of the loan token, so your balance of pool units stays the same while what they are worth grows.
 
-1. Hands the borrowed token to the borrower,
-2. Locks the borrower's collateral, and
-3. Creates the loan.
+- **Withdrawing** is the reverse: send pool units back to the pool and receive the loan token.
+- **Pool units are ordinary tokens.** You can hold them, send them or use them anywhere an alkane can be used. Whoever holds them owns the claim.
+- **Pool units are counted in very small units.** A new pool mints 1,000,000 pool units for each base unit of the loan token, so a wallet that shows raw balances will show a large number.
+- **You can only withdraw what is not lent out.** If most of a pool is borrowed, a large withdrawal may have to wait until borrowers repay or new suppliers arrive. High utilization also pushes the interest rate up, which encourages exactly that.
 
-Once that transaction confirms, the loan is **active** and the clock starts on its term. If any part of it fails, both sides get their tokens back in the same transaction. You cannot end up half-lent.
+### What suppliers earn
 
-For the mechanics of how a pre-signed offer stays inert until a taker funds it, see [Lending Protocol](../protocol/lending).
+Suppliers earn the interest borrowers pay, and nothing else. There are no token rewards. If nobody is borrowing, the supply rate is zero.
 
-## What a loan costs
-
-| Cost | Who pays | When |
-| --- | --- | --- |
-| Protocol fee, 3,000 sats | The taker | At settlement, built into the transaction |
-| Bitcoin network fee | Taker (settlement), maker (offer post) | At settlement, varies with the fee rate the taker chooses |
-
-## The interest you will pay
-
-Interest is **fixed at creation**, not accrued over time. You know the exact repayment before you agree to anything:
-
-```
-interest  = loan amount × APR × (duration in blocks / 52,560)
-repayment = loan amount + interest
+```text
+supplier rate = borrow rate × utilization × (1 − protocol fee)
 ```
 
-The `52,560` is the number of Bitcoin blocks in a year (144 per day × 365).
+**Example.** A pool holds 10,000 frUSD and borrowers have 9,000 of it, so utilization is 90%. Say the borrow rate is 4% a year. Borrowers pay 360 frUSD a year. The protocol keeps 10% (36 frUSD) and suppliers share the other 324 frUSD, which is 3.24% a year on their 10,000.
 
-**Example.** Borrow 1 DIESEL at 12.5% APR for 1,008 blocks (about a week):
+At 50% utilization with the same rate curve, the borrow rate would be about 2.67% and suppliers would earn about 2.67% × 50% × 90% ≈ 1.2% a year. The interest model below explains where those rates come from.
 
+## Borrowing
+
+To borrow, you send DIESEL to the pool as collateral and take frUSD or frBTC out, in the same transaction. The loan is paid to your Bitcoin address, and **that address owns the position**. Only a transaction that pays your collateral back to that same address can close it, so keep the wallet you borrowed from.
+
+Things to know before you borrow:
+
+- **One position per address per market.** If you borrow again from the same address, the new loan is added to your existing position. A later borrow must bring collateral in at least the same proportion as your existing loan, so borrowing more can never raise your loan-to-value.
+- **You get your collateral back by repaying in full and closing.** There is no partial collateral withdrawal. To reduce your collateral, repay, close, and open a new position with the amounts you want.
+- **Anyone can repay or add collateral to a position.** Both only make it safer. You can add collateral at any time to move further from liquidation.
+- **There is no due date.** Interest is charged every block (about 52,560 blocks a year) until you repay. Overpaying is safe: anything above what you owe is sent back.
+
+### Loan-to-value (LTV) and the LLTV
+
+**LTV** is how much you owe divided by what your collateral is worth:
+
+```text
+LTV = debt value / collateral value
 ```
-interest  = 1 × 0.125 × (1,008 / 52,560) = 0.00239726 DIESEL
-repayment = 1.00239726 DIESEL
+
+The **LLTV** (liquidation loan-to-value) is the limit. Both TUNDRA markets have an LLTV of 40%. You can borrow up to 40% of your collateral's value, and if your LTV rises above 40%, because DIESEL falls or because interest adds to your debt, your position can be liquidated.
+
+Borrowing right up to the limit means any move against you triggers liquidation. Leave a margin.
+
+**Worked example** (the prices are illustrative):
+
+- You deposit **300 DIESEL** while DIESEL is **$40**. Your collateral is worth **$12,000**.
+- At a 40% LLTV you could borrow up to **$4,800** of frUSD.
+- You borrow **3,000 frUSD**. Your LTV is 3,000 / 12,000 = **25%**.
+
+### Health and liquidation
+
+Your position is healthy while your debt is at most 40% of your collateral's value. The price at which that stops being true is your **liquidation price**:
+
+```text
+liquidation price = debt / (collateral amount × LLTV)
 ```
 
-Because the number comes straight from the terms, both sides can compute it up front, and it never changes.
+In the example: 3,000 / (300 × 0.40) = **$25 per DIESEL**. DIESEL can fall 37.5% from $40 before your position can be liquidated. Interest slowly raises your debt, so the liquidation price creeps up over time unless you repay or add collateral.
 
-## Collateral limits
+Once DIESEL is below $25 (as the oracle reports it), anyone can liquidate the position. The liquidator repays some or all of your debt and receives your DIESEL **at a 15% discount** to the oracle price. For these markets the bonus is a flat 15% (see the [protocol page](../protocol/lending#liquidation) for the formula).
 
-Every loan is over-collateralized: the collateral must be worth more than what is owed. The app enforces a **maximum loan-to-value (LTV)** per collateral token, measured in USD:
+**Continuing the example**, DIESEL drops to **$25** and a liquidator clears the whole loan:
 
-| Collateral | Maximum LTV | Minimum collateral, relative to what is owed |
-| --- | --- | --- |
-| frBTC | 80% | about 125% |
-| DIESEL | 50% | about 200% |
-| Any other token | 30% | about 333% |
+- They repay your **3,000 frUSD** of debt.
+- They receive 3,000 × 1.15 = **$3,450** of DIESEL, which at $25 is **138 DIESEL**.
+- Your debt is cleared. You keep the 3,000 frUSD you borrowed, and the remaining **162 DIESEL** (worth $4,050) stays in your position until you close it and take it back.
+- Your cost compared with repaying yourself is the bonus: 18 DIESEL, or **$450**.
 
-Two things about how this is applied:
+A liquidator may also clear only part of a debt, as long as what remains is not below the market's minimum borrow. A position sitting at the minimum, like this one, can only be liquidated in full.
 
-- **It is measured against the repayment, not the amount borrowed.** Principal plus interest is what has to be covered. Raising the APR or the duration raises the repayment, which raises the collateral required.
-- **More collateral than the minimum is always fine. Less is rejected.** The app will not let you post an offer below the minimum, and the check runs again when the offer is submitted.
+The 40% limit leaves a large buffer for suppliers. At the moment a position becomes liquidatable, its collateral is worth 2.5 times its debt, so DIESEL can fall a further 54% from the liquidation price before the collateral stops covering the debt plus the liquidator's bonus.
 
-### Your open offer can be removed if prices move
+If collateral ever runs out while debt remains, the shortfall is **bad debt**. TUNDRA writes it off against the market's suppliers immediately, in the same transaction, by lowering what each pool unit is worth. There is no insurance fund.
 
-An offer is created at or under its collateral's maximum LTV, but prices keep moving after you post. If the collateral on an open offer falls far enough to be worth **less than what is owed on it**, the offer is **removed from the order book**.
+### The minimum borrow, and why it exists
 
-This applies only to **open offers that nobody has taken yet**. An **active loan is never touched**: once a loan exists, its terms are fixed and enforced exactly as agreed. See below.
+| Market | Minimum position |
+| --- | --- |
+| DIESEL / frUSD | 3,000 frUSD |
+| DIESEL / frBTC | 0.035 frBTC |
 
-Prices are not the only reason an open offer can disappear. Posting sets aside a specific piece of your funds for the offer, and nothing stops you from spending it in another transaction afterwards. If you do, the offer can never settle, so it is removed from the order book rather than left for a taker to trip on.
+Liquidating a position costs a Bitcoin transaction fee, and fees are highest exactly when prices crash. A liquidation is roughly 450 vB; at a crash-level fee of 300 sat/vB that is around $150. The liquidator's bonus is 15% of what they repay, so a position must be large enough for the bonus to cover several attempts. Below that, nobody would liquidate it, and a falling price would turn it into bad debt for suppliers.
 
-:::info[When prices are unavailable, the limits stand down]
-The LTV check needs a USD price for both tokens. If either one has no price the app can resolve, the check cannot be applied, and the app will let you set any values while warning you that you are on your own. Take that warning seriously: it means nothing is checking your collateral for you.
-:::
+So each market sets a floor on the **total** debt of a position:
 
-## Choosing your collateral
+- Opening a borrow below the floor is refused.
+- A partial repayment stops at the floor. If you pay more than that but less than the full debt, the extra is sent back. To get below the floor, repay the whole debt.
+- A partial liquidation may not leave a position below the floor.
 
-Collateral terms are **fixed when the loan is created** and **enforced exactly as agreed**. Beyond the collateral minimum above, there are **no margin calls and no automatic liquidations**. That has an important consequence:
+The floor is part of the market's fixed rules. It cannot be changed later.
 
-> **If you are lending, you must be comfortable receiving *exactly* the agreed collateral, even if its price moves so much that it is worth less than the loan you made.** If a borrower defaults and the collateral has dropped in value, claiming it is your only recourse. The protocol will not top you up.
+## The interest model, in plain words
 
-The LTV ceiling limits your downside, it does not remove it. It is checked when the offer is created, against prices at that moment, and once the loan is active nothing re-checks it. So ask for the level where you would be **genuinely fine** ending up with that collateral instead of being repaid:
+TUNDRA uses the **adaptive curve** interest model from Morpho Blue, with every rate charged per block.
 
-- **Higher collateral** protects you better if prices move against you, but it makes your offer **less attractive**, and a borrower may never take it.
-- **Lower collateral** is easier to fill and friendlier to borrowers, but leaves you **more exposed** if the collateral's value falls.
+**Utilization** is the share of the pool that is borrowed. The model aims for **90%**: high enough that suppliers' money is working, low enough that suppliers can still withdraw.
 
-Borrowers face the mirror image: the more collateral you post, the more you have at risk if you cannot repay, but offers asking for less collateral may be scarce.
+1. **The curve.** At any moment, the borrow rate is a multiple of a "rate at target":
+   - at 0% utilization it is **one quarter** of the rate at target,
+   - at 90% it **equals** the rate at target,
+   - at 100% it is **four times** the rate at target.
+2. **The adaptation.** The rate at target itself moves slowly. While utilization is above 90% it rises, and while it is below 90% it falls. At the extremes (0% or 100% utilization) it halves or doubles in about five days. It starts at **4% a year** and is kept between **0.1% and 200% a year**.
 
-## How to lend
+So a sudden rush of borrowing raises the rate at once (the curve), and a pool that stays over-borrowed keeps getting more expensive until suppliers arrive or borrowers repay (the adaptation). Nobody sets the rate by hand.
 
-1. Open the **Lend / Borrow** page and pick the token you want to **lend** and the token you will accept as **collateral**.
-2. Switch the form to **Lend**.
-3. Enter the amount to lend, the collateral you require, the **APR**, and the **duration** in blocks.
-4. Click **Lend** and approve the signature in your wallet.
+With the rate at target at 4%: utilization 0% gives 1% a year, 50% gives about 2.67%, 90% gives 4%, and 100% gives 16%.
 
-Your offer is now live in the order book. Nothing settles on chain until a taker accepts it.
+## Risks
 
-## How to borrow
+- **DIESEL is volatile.** Over the year of hourly prices used to set these markets, DIESEL's worst single hour was a 48.8% drop. The 40% LLTV was chosen so that no move in that history would have crossed the liquidation buffer within two hours. A faster or larger crash could still cause losses for borrowers (liquidation) and, in an extreme case, for suppliers (bad debt).
+- **The oracle is slow on purpose.** TUNDRA prices DIESEL with a one-day median of on-chain pool prices. That makes it hard to manipulate, and it also means the price the market uses lags the market. Liquidations can happen later than the spot price suggests, or after the spot price has already recovered.
+- **A stale price stops borrowing and liquidation.** Every price must have been updated within the last 144 blocks (about one day). If it has not, the pool refuses new borrows and liquidations until a fresh price arrives. Supplying, withdrawing, repaying, adding collateral and closing never need a price, so they keep working.
+- **Smart contract risk.** TUNDRA is new code. Its contracts went through internal review and adversarial testing, but no third-party audit has been published. A bug could lose funds.
+- **No admin rescue.** Nobody can pause a market, reverse a transaction, return funds or change a market's rules. That protects you from an operator, and it also means there is no one to fix a mistake.
+- **Liquidity risk for suppliers.** You can withdraw only what is not lent out. In a fully borrowed pool you may have to wait.
+- **Losing the wallet loses the position.** A borrow position belongs to the address that received the loan. If you lose access to that wallet, you cannot close the position and reclaim the collateral.
 
-1. Pick the token you want to **borrow** and the token you will post as **collateral**.
-2. Browse the order book for an offer you like (sorted by APY), **or** switch the form to **Borrow** and post your own loan request.
-3. To take an existing offer, click **Borrow**. You will see a summary: what you provide, what you receive, the APY, the total repayment, and the deadline.
-4. Confirm and pay the network fee to settle.
+## FAQ
 
-## The life of a loan
+**What does LTV mean?**
+Loan-to-value: your debt divided by your collateral's value. Borrowing $3,000 against $12,000 of DIESEL is a 25% LTV. Each market has a liquidation LTV (LLTV), 40% on both TUNDRA markets. Above it, your position can be liquidated.
 
-Once a loan is active, here is what can happen.
+**Can I borrow with FIRE as collateral?**
+Not yet. There is no FIRE market today. Anyone can create a TUNDRA market, but a FIRE market needs four things:
+1. an LLTV that governance has enabled (today 35% and 40% are enabled);
+2. the enabled interest model;
+3. an oracle that prices FIRE in the loan token. TUNDRACLE already publishes a FIRE price in US dollars, so a FIRE / frUSD market needs only an adapter contract deployed for it. A FIRE / frBTC market also needs a FIRE-to-frBTC price added to TUNDRACLE;
+4. a listing in the SUBFROST app, which only shows markets it has verified.
 
-### It gets repaid, the normal path
+**Can I use LP tokens as collateral?**
+Not today. An LP token is an alkane, so a market could name one, but there is no price feed for LP tokens, and pricing an LP share safely needs its own oracle design. There is no LP market, and none is listed as coming soon.
 
-- The borrower repays the **principal plus interest** before the deadline. One click (**Repay & reclaim**) repays the loan and returns their collateral in the same transaction.
-- The lender then **claims the repayment**.
-- The loan is fully closed. Both sides got what they expected.
+**What do suppliers earn?**
+The interest borrowers pay, minus the 10% protocol fee. Nothing else. See [What suppliers earn](#what-suppliers-earn).
 
-### It defaults, the borrower did not repay in time
+**Why is the minimum borrow so high?**
+So that every position is worth liquidating even when Bitcoin fees spike. A position too small to liquidate would become bad debt for suppliers in a crash. See [The minimum borrow](#the-minimum-borrow-and-why-it-exists).
 
-- If the deadline passes without repayment, the loan is **defaulted**.
-- The lender can **claim the collateral**. One click does the default and the claim together.
-- The borrower keeps the tokens they borrowed but **forfeits the collateral**.
+**Why is the LLTV only 40%?**
+Because DIESEL moves fast. The limit was set from a year of hourly DIESEL prices, so that a position at the limit could be liquidated without loss to suppliers through every crash in that history.
 
-A loan cannot be repaid after it defaults. Once the deadline passes, the lender's path is to claim the collateral.
+**Is there a deadline to repay?**
+No. Interest accrues every block until you repay.
 
-:::info[The app shows a loan as defaulted the moment its deadline passes]
-On chain, a loan only becomes `DEFAULTED` when someone actually triggers it. The app is stricter: it shows an overdue loan as **Defaulted** as soon as the deadline is behind the current block, and withdraws the borrower's repay button.
-:::
+**Can SUBFROST freeze my position or take my collateral?**
+No. The only governance powers are enabling new interest models and LLTVs for future markets, setting the fee on interest (up to 25%), and naming who receives it. Governance cannot pause, seize, or change a live market.
 
-You can always see your loans and their status (**Active Loans**, **Closed Loans**, and your open **My Offers**) at the bottom of the Lending page.
+**What happens if the price feed stops?**
+New borrows and liquidations are refused until it resumes. You can still repay, add collateral, close, supply and withdraw.
 
-## Managing your offers
-
-Your open offers appear under **My Offers**. From there you can:
-
-- **Edit** an offer. This re-signs a fresh offer, sets the funds aside again in a new small transaction (the same small network fee as posting), and cancels the old one.
-- **Delete** an offer, removing it from the order book. Deleting is off-chain and free.
-
-Neither one settles the loan on chain, just like posting.
-
-## Tips
-
-- **Start small** to get a feel for the flow before posting larger offers.
-- **Think about default before you lend.** Price the collateral and the rate for the scenario where you are repaid in collateral, not in the token you lent.
-- **Right-size your collateral ask.** Too high and nobody takes it, too low and you carry more risk. The collateral minimum is a floor, not a recommendation.
-- **Watch the deadline** if you are borrowing. There is no grace period, and after it passes you cannot repay.
+**Who are the liquidators?**
+Anyone. Liquidation is permissionless. SUBFROST runs a liquidation bot, and anyone else can run one. The [developer guide](../developer-guide/tundra-lending#running-a-liquidator) explains how.
 
 ## Next steps
 
-- [Lending Protocol](../protocol/lending): the contract, the escrow, and the settlement mechanics.
-- [Swap](./swap): trade between Bitcoin assets against a shared liquidity pool.
-- [Wallets](./wallets): set up the wallet you will sign with.
+- [TUNDRA protocol](../protocol/lending): the architecture, the interest and liquidation math, and the oracle.
+- [TUNDRA developer guide](../developer-guide/tundra-lending): reading markets and building transactions.
+- [TUNDRA contract reference](../reference/tundra-contracts): every id, with explorer links.
+- [The Oracle](../protocol/the-oracle): where TUNDRA's prices come from.
