@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-20
+
+The first official release.
 
 ### Safety
 - The `alkafrost_rpc` passthrough is stricter. It accepts only method names
